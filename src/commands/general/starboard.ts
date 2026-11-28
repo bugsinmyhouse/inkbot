@@ -10,9 +10,12 @@ import {
 
 import { updateGuildSettings } from "~actions/guildSettings";
 import {
+	blacklistChannel,
+	listBlacklistedChannels,
 	listStarboardEmojis,
 	removeStarboardEmoji,
 	setStarboardEmoji,
+	unblacklistChannel,
 } from "~actions/starboard";
 
 export class StarboardCommand extends Subcommand {
@@ -40,6 +43,15 @@ export class StarboardCommand extends Subcommand {
 						{ name: "set", chatInputRun: "chatInputEmojiSet" },
 						{ name: "remove", chatInputRun: "chatInputEmojiRemove" },
 						{ name: "list", chatInputRun: "chatInputEmojiList" },
+					],
+				},
+				{
+					name: "blacklist",
+					type: "group",
+					entries: [
+						{ name: "add", chatInputRun: "chatInputBlacklistAdd" },
+						{ name: "remove", chatInputRun: "chatInputBlacklistRemove" },
+						{ name: "list", chatInputRun: "chatInputBlacklistList" },
 					],
 				},
 			],
@@ -120,6 +132,54 @@ export class StarboardCommand extends Subcommand {
 								return command
 									.setName("list")
 									.setDescription("lists emojis that post to the starboard");
+							});
+					})
+					.addSubcommandGroup((group) => {
+						return group
+							.setName("blacklist")
+							.setDescription(
+								"manages channels that can't post to the starboard",
+							)
+							.addSubcommand((command) => {
+								return command
+									.setName("add")
+									.setDescription(
+										"stops a channel from posting to the starboard",
+									)
+									.addChannelOption((option) => {
+										return option
+											.setName("channel")
+											.setDescription("channel to blacklist")
+											.addChannelTypes(
+												ChannelType.GuildText,
+												ChannelType.GuildAnnouncement,
+												ChannelType.GuildForum,
+												ChannelType.GuildVoice,
+											)
+											.setRequired(true);
+									});
+							})
+							.addSubcommand((command) => {
+								return command
+									.setName("remove")
+									.setDescription("lets a channel post to the starboard again")
+									.addChannelOption((option) => {
+										return option
+											.setName("channel")
+											.setDescription("channel to unblacklist")
+											.addChannelTypes(
+												ChannelType.GuildText,
+												ChannelType.GuildAnnouncement,
+												ChannelType.GuildForum,
+												ChannelType.GuildVoice,
+											)
+											.setRequired(true);
+									});
+							})
+							.addSubcommand((command) => {
+								return command
+									.setName("list")
+									.setDescription("lists blacklisted channels");
 							});
 					});
 			},
@@ -229,6 +289,53 @@ export class StarboardCommand extends Subcommand {
 			content: lines.length
 				? `starboard emojis:\n${lines.join("\n")}`
 				: "no starboard emojis set",
+			flags: MessageFlags.Ephemeral,
+		});
+	}
+
+	public async chatInputBlacklistAdd(
+		interaction: Subcommand.ChatInputCommandInteraction,
+	) {
+		if (!interaction.inGuild()) return;
+
+		const channel = interaction.options.getChannel("channel", true);
+		const added = await blacklistChannel(interaction.guildId, channel.id);
+
+		return interaction.reply({
+			content: added.length
+				? `${channel} blacklisted from the starboard`
+				: `${channel} is already blacklisted`,
+			flags: MessageFlags.Ephemeral,
+		});
+	}
+
+	public async chatInputBlacklistRemove(
+		interaction: Subcommand.ChatInputCommandInteraction,
+	) {
+		if (!interaction.inGuild()) return;
+
+		const channel = interaction.options.getChannel("channel", true);
+		const removed = await unblacklistChannel(interaction.guildId, channel.id);
+
+		return interaction.reply({
+			content: removed.length
+				? `${channel} removed from the blacklist`
+				: `${channel} isn't blacklisted`,
+			flags: MessageFlags.Ephemeral,
+		});
+	}
+
+	public async chatInputBlacklistList(
+		interaction: Subcommand.ChatInputCommandInteraction,
+	) {
+		if (!interaction.inGuild()) return;
+
+		const channels = await listBlacklistedChannels(interaction.guildId);
+
+		return interaction.reply({
+			content: channels.length
+				? `blacklisted channels:\n${channels.map(({ channelId }) => `<#${channelId}>`).join("\n")}`
+				: "no channels blacklisted",
 			flags: MessageFlags.Ephemeral,
 		});
 	}

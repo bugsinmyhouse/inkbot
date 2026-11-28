@@ -30,3 +30,12 @@ export const starboardMessages = sqliteTable(
 	},
 	(t) => [primaryKey({ columns: [t.messageId, t.emoji] })],
 );
+
+export const starboardBlacklist = sqliteTable(
+	"starboard_blacklist",
+	{
+		guildId: text().notNull(),
+		channelId: text().notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.guildId, t.channelId] })],
+);

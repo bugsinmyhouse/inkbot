@@ -13,7 +13,11 @@ import {
 import { getGuildSettings } from "~actions/guildSettings";
 
 import db from "~database";
-import { starboardEmojis, starboardMessages } from "~database/schema";
+import {
+	starboardBlacklist,
+	starboardEmojis,
+	starboardMessages,
+} from "~database/schema";
 
 const getStarboardEmoji = (guildId: string, emoji: string) => {
 	return db.query.starboardEmojis.findFirst({
@@ -49,6 +53,35 @@ export const removeStarboardEmoji = (guildId: string, emoji: string) => {
 			),
 		)
 		.returning();
+};
+
+export const listBlacklistedChannels = (guildId: string) => {
+	return db.query.starboardBlacklist.findMany({ where: { guildId } });
+};
+
+export const blacklistChannel = (guildId: string, channelId: string) => {
+	return db
+		.insert(starboardBlacklist)
+		.values({ guildId, channelId })
+		.onConflictDoNothing()
+		.returning();
+};
+
+export const unblacklistChannel = (guildId: string, channelId: string) => {
+	return db
+		.delete(starboardBlacklist)
+		.where(
+			and(
+				eq(starboardBlacklist.guildId, guildId),
+				eq(starboardBlacklist.channelId, channelId),
+			),
+		)
+		.returning();
+};
+
+const isChannelBlacklisted = async (guildId: string, channelIds: string[]) => {
+	const rows = await listBlacklistedChannels(guildId);
+	return rows.some((row) => channelIds.includes(row.channelId));
 };
 
 const getStarboardMessage = (messageId: string, emoji: string) => {
@@ -101,6 +134,12 @@ const updateStarboard = async (
 	const settings = await getGuildSettings(guild.id);
 	if (!settings?.starboardEnabled || !settings.starboardChannelId) return;
 	if (reaction.message.channelId === settings.starboardChannelId) return;
+
+	// threads inherit their parent channel's blacklist
+	const { channel: source } = reaction.message;
+	const sourceIds = [source.id];
+	if (source.isThread() && source.parentId) sourceIds.push(source.parentId);
+	if (await isChannelBlacklisted(guild.id, sourceIds)) return;
 
 	const key = reaction.emoji.id ?? reaction.emoji.name;
 	if (!key) return;
