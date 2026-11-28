@@ -6,7 +6,16 @@
 	"scripts": {
 		"db": "bun drizzle-kit",
 		"format": "bun biome format --write .",
-		"start": "bun src/index.ts"
+		"start": "bun src/index.ts",
+		"prepare": "husky"
+	},
+	"commitlint": {
+		"extends": [
+			"@commitlint/config-conventional"
+		]
+	},
+	"lint-staged": {
+		"*": "biome format --write --no-errors-on-unmatched --files-ignore-unknown=true"
 	},
 	"dependencies": {
 		"@sapphire/discord.js-utilities": "^8.0.0",
@@ -19,8 +28,12 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.9",
+		"@commitlint/cli": "^21.2.4",
+		"@commitlint/config-conventional": "^21.2.4",
 		"@sapphire/plugin-hmr": "^3.0.2",
 		"@types/bun": "^1.4.5",
-		"drizzle-kit": "^1.0.0-rc.6"
+		"drizzle-kit": "^1.0.0-rc.6",
+		"husky": "^9.1.7",
+		"lint-staged": "^17.6.2"
 	}
 }
