@@ -1,0 +1,26 @@
+{
+	"name": "inkbot",
+	"version": "0.0.0",
+	"main": "src/index.ts",
+	"type": "module",
+	"scripts": {
+		"db": "bun drizzle-kit",
+		"format": "bun biome format --write .",
+		"start": "bun src/index.ts"
+	},
+	"dependencies": {
+		"@sapphire/discord.js-utilities": "^8.0.0",
+		"@sapphire/framework": "^5.5.1",
+		"@sapphire/plugin-subcommands": "^7.0.1",
+		"@sapphire/utilities": "^4.0.0",
+		"discord.js": "~14.28.1",
+		"drizzle-orm": "^1.0.0-rc.6",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.9",
+		"@sapphire/plugin-hmr": "^3.0.2",
+		"@types/bun": "^1.4.5",
+		"drizzle-kit": "^1.0.0-rc.6"
+	}
+}

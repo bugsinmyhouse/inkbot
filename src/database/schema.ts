@@ -1,0 +1,32 @@
+import {
+	integer,
+	primaryKey,
+	sqliteTable,
+	text,
+} from "drizzle-orm/sqlite-core";
+
+export const guildSettings = sqliteTable("guild_settings", {
+	guildId: text().primaryKey(),
+	starboardChannelId: text(),
+	starboardEnabled: integer({ mode: "boolean" }).notNull().default(false),
+});
+
+export const starboardEmojis = sqliteTable(
+	"starboard_emojis",
+	{
+		guildId: text().notNull(),
+		emoji: text().notNull(),
+		threshold: integer().notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.guildId, t.emoji] })],
+);
+
+export const starboardMessages = sqliteTable(
+	"starboard_messages",
+	{
+		messageId: text().notNull(),
+		emoji: text().notNull(),
+		starboardMessageId: text().notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.messageId, t.emoji] })],
+);
