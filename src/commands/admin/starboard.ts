@@ -4,7 +4,6 @@ import {
 	ChannelType,
 	InteractionContextType,
 	MessageFlags,
-	parseEmoji,
 	PermissionFlagsBits,
 } from "discord.js";
 
@@ -17,6 +16,7 @@ import {
 	setStarboardEmoji,
 	unblacklistChannel,
 } from "~actions/starboard";
+import { formatEmojiKey, toEmojiKey } from "~utils/emoji";
 
 export class StarboardCommand extends Subcommand {
 	public constructor(
@@ -234,7 +234,7 @@ export class StarboardCommand extends Subcommand {
 		if (!interaction.inGuild()) return;
 
 		const input = interaction.options.getString("emoji", true);
-		const emoji = this._toEmojiKey(input);
+		const emoji = toEmojiKey(input);
 		if (!emoji) {
 			return interaction.reply({
 				content: "that isn't an emoji",
@@ -257,7 +257,7 @@ export class StarboardCommand extends Subcommand {
 		if (!interaction.inGuild()) return;
 
 		const input = interaction.options.getString("emoji", true);
-		const emoji = this._toEmojiKey(input);
+		const emoji = toEmojiKey(input);
 		const removed = emoji
 			? await removeStarboardEmoji(interaction.guildId, emoji)
 			: [];
@@ -276,14 +276,9 @@ export class StarboardCommand extends Subcommand {
 		if (!interaction.inGuild()) return;
 
 		const emojis = await listStarboardEmojis(interaction.guildId);
-		// custom emojis are stored by id, unicode ones by the emoji itself
-		const lines = emojis.map(({ emoji, threshold }) => {
-			const display = /^\d+$/.test(emoji)
-				? (this.container.client.emojis.cache.get(emoji)?.toString() ??
-					`<:_:${emoji}>`)
-				: emoji;
-			return `${display} — ${threshold}`;
-		});
+		const lines = emojis.map(
+			({ emoji, threshold }) => `${formatEmojiKey(emoji)} — ${threshold}`,
+		);
 
 		return interaction.reply({
 			content: lines.length
@@ -338,11 +333,5 @@ export class StarboardCommand extends Subcommand {
 				: "no channels blacklisted",
 			flags: MessageFlags.Ephemeral,
 		});
-	}
-
-	private _toEmojiKey(input: string) {
-		const trimmed = input.trim();
-		if (/^<a?:\w+:\d+>$/.test(trimmed)) return parseEmoji(trimmed)?.id ?? null;
-		return /^\p{RGI_Emoji}$/v.test(trimmed) ? trimmed : null;
 	}
 }
