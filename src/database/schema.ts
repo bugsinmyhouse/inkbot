@@ -39,3 +39,15 @@ export const starboardBlacklist = sqliteTable(
 	},
 	(t) => [primaryKey({ columns: [t.guildId, t.channelId] })],
 );
+
+export const reactionRoles = sqliteTable(
+	"reaction_roles",
+	{
+		guildId: text().notNull(),
+		channelId: text().notNull(),
+		messageId: text().notNull(),
+		emoji: text().notNull(),
+		roleId: text().notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.messageId, t.emoji] })],
+);
