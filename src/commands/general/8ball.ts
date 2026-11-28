@@ -54,6 +54,8 @@ export class EightBallCommand extends Command {
 			},
 			{
 				idHints: [
+					// prod
+					"1576071807713411143",
 					// rin dev
 					"1575397308726640700",
 				],

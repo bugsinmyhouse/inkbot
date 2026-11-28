@@ -25,6 +25,8 @@ export class PingCommand extends Command {
 			},
 			{
 				idHints: [
+					// prod
+					"1576071811530236054",
 					// rin dev
 					"1441320895342706740",
 				],

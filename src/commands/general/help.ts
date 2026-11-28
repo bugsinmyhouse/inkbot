@@ -36,6 +36,11 @@ export class HelpCommand extends Command {
 						.setDescription("the specific command to show info for")
 						.setRequired(false);
 				});
+		}, {
+			idHints: [
+				// prod
+				"1576071813585444864"
+			]
 		});
 	}
 

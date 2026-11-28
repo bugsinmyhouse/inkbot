@@ -125,6 +125,8 @@ export class StarboardCommand extends Subcommand {
 			},
 			{
 				idHints: [
+					// prod
+					"1576071809961295923",
 					// rin dev
 					"1575620805138587834",
 				],
