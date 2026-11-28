@@ -26,22 +26,27 @@ export class HelpCommand extends Command {
 	public override registerApplicationCommands(
 		registry: ApplicationCommandRegistry,
 	): Awaitable<void> {
-		registry.registerChatInputCommand((builder) => {
-			builder
-				.setName(this.name)
-				.setDescription(this.description)
-				.addStringOption((option) => {
-					return option
-						.setName("command")
-						.setDescription("the specific command to show info for")
-						.setRequired(false);
-				});
-		}, {
-			idHints: [
-				// prod
-				"1576071813585444864"
-			]
-		});
+		registry.registerChatInputCommand(
+			(builder) => {
+				builder
+					.setName(this.name)
+					.setDescription(this.description)
+					.addStringOption((option) => {
+						return option
+							.setName("command")
+							.setDescription("the specific command to show info for")
+							.setRequired(false);
+					});
+			},
+			{
+				idHints: [
+					// prod
+					"1576071813585444864",
+					// rin dev
+					"1575387000922443917",
+				],
+			},
+		);
 	}
 
 	public override async chatInputRun(
