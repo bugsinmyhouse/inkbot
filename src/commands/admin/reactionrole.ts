@@ -1,10 +1,6 @@
-import { PaginatedMessage } from "@sapphire/discord.js-utilities";
 import { ApplicationCommandRegistry, Awaitable } from "@sapphire/framework";
 import { Subcommand } from "@sapphire/plugin-subcommands";
-import { chunk } from "@sapphire/utilities";
 import {
-	ButtonStyle,
-	ComponentType,
 	InteractionContextType,
 	MessageFlags,
 	messageLink,
@@ -17,6 +13,7 @@ import {
 	setReactionRole,
 } from "~actions/reactionRoles";
 import { formatEmojiKey, toEmojiKey } from "~utils/emoji";
+import { replyPaginatedList } from "~utils/pagination";
 
 export class ReactionRoleCommand extends Subcommand {
 	public constructor(
@@ -206,48 +203,11 @@ export class ReactionRoleCommand extends Subcommand {
 				`${messageLink(channelId, messageId, interaction.guildId)} ${formatEmojiKey(emoji)} — <@&${roleId}>`,
 		);
 
-		if (!lines.length) {
-			return interaction.reply({
-				content: "no reaction roles set",
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-
-		const pages = chunk(lines, 20);
-		if (pages.length === 1) {
-			return interaction.reply({
-				embeds: [{ title: "reaction roles", description: lines.join("\n") }],
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-
-		await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-		const paginatedMsg = new PaginatedMessage().setActions([
-			{
-				customId: "@sapphire/paginated-messages.previousPage",
-				style: ButtonStyle.Primary,
-				label: "←",
-				type: ComponentType.Button,
-				run: ({ handler }) => {
-					handler.index =
-						(handler.index - 1 + handler.pages.length) % handler.pages.length;
-				},
-			},
-			{
-				customId: "@sapphire/paginated-messages.nextPage",
-				style: ButtonStyle.Primary,
-				label: "→",
-				type: ComponentType.Button,
-				run: ({ handler }) => {
-					handler.index = (handler.index + 1) % handler.pages.length;
-				},
-			},
-		]);
-		for (const page of pages) {
-			paginatedMsg.addPageEmbed((embed) =>
-				embed.setTitle("reaction roles").setDescription(page.join("\n")),
-			);
-		}
-		return paginatedMsg.run(interaction);
+		return replyPaginatedList(
+			interaction,
+			"reaction roles",
+			lines,
+			"no reaction roles set",
+		);
 	}
 }

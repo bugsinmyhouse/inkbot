@@ -17,6 +17,7 @@ import {
 	unblacklistChannel,
 } from "~actions/starboard";
 import { formatEmojiKey, toEmojiKey } from "~utils/emoji";
+import { replyPaginatedList } from "~utils/pagination";
 
 export class StarboardCommand extends Subcommand {
 	public constructor(
@@ -280,12 +281,12 @@ export class StarboardCommand extends Subcommand {
 			({ emoji, threshold }) => `${formatEmojiKey(emoji)} — ${threshold}`,
 		);
 
-		return interaction.reply({
-			content: lines.length
-				? `starboard emojis:\n${lines.join("\n")}`
-				: "no starboard emojis set",
-			flags: MessageFlags.Ephemeral,
-		});
+		return replyPaginatedList(
+			interaction,
+			"starboard emojis",
+			lines,
+			"no starboard emojis set",
+		);
 	}
 
 	public async chatInputBlacklistAdd(
