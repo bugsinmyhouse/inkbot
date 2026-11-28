@@ -93,6 +93,8 @@ export class ReactionRoleCommand extends Subcommand {
 			},
 			{
 				idHints: [
+					// production
+					"1576360982039498853",
 					// rin dev
 					"1576125096118984726",
 				],
