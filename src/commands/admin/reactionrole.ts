@@ -104,6 +104,8 @@ export class ReactionRoleCommand extends Subcommand {
 	) {
 		if (!interaction.inCachedGuild()) return;
 
+		await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
 		// i don't understand why you can only search for messages one channel at a time
 		// but im just locking it to same channel as the command so i don't get api ratelimited
 		const messageId = interaction.options.getString("message", true).trim();
@@ -111,10 +113,9 @@ export class ReactionRoleCommand extends Subcommand {
 			.fetch(messageId)
 			.catch(() => null);
 		if (!message) {
-			return interaction.reply({
+			return interaction.editReply({
 				content:
 					"i couldn't find that message here — make sure you're running this command in the same channel as the message you want the reaction role on",
-				flags: MessageFlags.Ephemeral,
 			});
 		}
 		const { channelId } = message;
@@ -122,9 +123,8 @@ export class ReactionRoleCommand extends Subcommand {
 		const input = interaction.options.getString("emoji", true);
 		const emoji = toEmojiKey(input);
 		if (!emoji) {
-			return interaction.reply({
+			return interaction.editReply({
 				content: "that isn't an emoji",
-				flags: MessageFlags.Ephemeral,
 			});
 		}
 
@@ -145,9 +145,8 @@ export class ReactionRoleCommand extends Subcommand {
 							? `${role} can't be added as it's not below your highest role`
 							: null;
 		if (error) {
-			return interaction.reply({
+			return interaction.editReply({
 				content: error,
-				flags: MessageFlags.Ephemeral,
 			});
 		}
 
@@ -166,9 +165,8 @@ export class ReactionRoleCommand extends Subcommand {
 			.then(() => true)
 			.catch(() => false);
 
-		return interaction.reply({
+		return interaction.editReply({
 			content: `reacting ${input} on ${messageLink(channelId, messageId, interaction.guildId)} now gives ${role}${reacted ? "" : " (i couldn't add the reaction myself, so you'll need to add it)"}`,
-			flags: MessageFlags.Ephemeral,
 		});
 	}
 
