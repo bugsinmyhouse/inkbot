@@ -5,7 +5,9 @@ import { parseEmoji } from "discord.js";
 export const toEmojiKey = (input: string) => {
 	const trimmed = input.trim();
 	if (/^<a?:\w+:\d+>$/.test(trimmed)) return parseEmoji(trimmed)?.id ?? null;
-	return /^\p{RGI_Emoji}$/v.test(trimmed) ? trimmed : null;
+	return /^(?:\p{RGI_Emoji}|\p{Regional_Indicator})$/v.test(trimmed)
+		? trimmed
+		: null;
 };
 
 export const formatEmojiKey = (key: string) => {
