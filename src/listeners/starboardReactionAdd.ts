@@ -1,5 +1,5 @@
 import { Events, Listener } from "@sapphire/framework";
-import { MessageReaction, PartialMessageReaction } from "discord.js";
+import type { MessageReaction, PartialMessageReaction } from "discord.js";
 
 import { queueStarboardUpdate } from "~actions/starboard";
 

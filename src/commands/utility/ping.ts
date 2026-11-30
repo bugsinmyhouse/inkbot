@@ -1,11 +1,10 @@
 import { isMessageInstance } from "@sapphire/discord.js-utilities";
 import {
-	ApplicationCommandRegistry,
-	Awaitable,
-	ChatInputCommand,
+	type ApplicationCommandRegistry,
+	type Awaitable,
 	Command,
 } from "@sapphire/framework";
-import { ChatInputCommandInteraction, MessageFlags } from "discord.js";
+import { type ChatInputCommandInteraction, MessageFlags } from "discord.js";
 
 export class PingCommand extends Command {
 	public constructor(context: Command.LoaderContext, options: Command.Options) {
@@ -34,10 +33,7 @@ export class PingCommand extends Command {
 		);
 	}
 
-	public override async chatInputRun(
-		interaction: ChatInputCommandInteraction,
-		context: ChatInputCommand.RunContext,
-	) {
+	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
 		const callbackResponse = await interaction.reply({
 			content: "ping...",
 			withResponse: true,

@@ -1,5 +1,5 @@
 import { Events, Listener } from "@sapphire/framework";
-import {
+import type {
 	MessageReaction,
 	PartialMessageReaction,
 	PartialUser,

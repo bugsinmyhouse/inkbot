@@ -1,16 +1,13 @@
 import {
-	ApplicationCommandRegistry,
-	Awaitable,
-	ChatInputCommand,
+	type ApplicationCommandRegistry,
+	type Awaitable,
 	Command,
-	ContextMenuCommand,
 } from "@sapphire/framework";
 import {
 	ApplicationCommandType,
-	ChatInputCommandInteraction,
-	ContextMenuCommandInteraction,
+	type ChatInputCommandInteraction,
+	type ContextMenuCommandInteraction,
 	EmbedBuilder,
-	Message,
 } from "discord.js";
 
 export class EightBallCommand extends Command {
@@ -63,10 +60,7 @@ export class EightBallCommand extends Command {
 		);
 	}
 
-	public override chatInputRun(
-		interaction: ChatInputCommandInteraction,
-		context: ChatInputCommand.RunContext,
-	) {
+	public override chatInputRun(interaction: ChatInputCommandInteraction) {
 		const userMsg = interaction.options.getString("message", true);
 
 		return interaction.reply({
@@ -87,10 +81,7 @@ export class EightBallCommand extends Command {
 		});
 	}
 
-	public override contextMenuRun(
-		interaction: ContextMenuCommandInteraction,
-		context: ContextMenuCommand.RunContext,
-	) {
+	public override contextMenuRun(interaction: ContextMenuCommandInteraction) {
 		return interaction.reply({
 			embeds: [
 				new EmbedBuilder()
@@ -132,6 +123,6 @@ export class EightBallCommand extends Command {
 
 	private _getResponse(): string {
 		const idx = Math.floor(Math.random() * this._RESPONSES.length);
-		return this._RESPONSES[idx];
+		return this._RESPONSES[idx]!;
 	}
 }

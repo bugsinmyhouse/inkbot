@@ -1,14 +1,13 @@
 import {
-	ApplicationCommandRegistry,
-	Awaitable,
-	ChatInputCommand,
+	type ApplicationCommandRegistry,
+	type Awaitable,
 	Command,
 } from "@sapphire/framework";
 import { Subcommand } from "@sapphire/plugin-subcommands";
 import {
-	ApplicationCommandOption,
+	type ApplicationCommandOption,
 	ApplicationCommandOptionType,
-	ChatInputCommandInteraction,
+	type ChatInputCommandInteraction,
 	EmbedBuilder,
 	MessageFlags,
 } from "discord.js";
@@ -49,10 +48,7 @@ export class HelpCommand extends Command {
 		);
 	}
 
-	public override async chatInputRun(
-		interaction: ChatInputCommandInteraction,
-		context: ChatInputCommand.RunContext,
-	) {
+	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
 		const commandName = interaction.options.getString("command", false);
 		if (commandName) {
 			const commandsStore = this.container.stores.get("commands");

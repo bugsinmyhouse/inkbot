@@ -15,7 +15,8 @@
 		]
 	},
 	"lint-staged": {
-		"*": "biome format --write --no-errors-on-unmatched --files-ignore-unknown=true"
+		"*": "biome format --write --no-errors-on-unmatched --files-ignore-unknown=true",
+		"*.ts": "bun check"
 	},
 	"dependencies": {
 		"@sapphire/discord.js-utilities": "^8.0.0",

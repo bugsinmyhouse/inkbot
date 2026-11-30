@@ -3,9 +3,9 @@ import { container } from "@sapphire/framework";
 import {
 	DiscordAPIError,
 	EmbedBuilder,
-	Message,
-	MessageReaction,
-	PartialMessageReaction,
+	type Message,
+	type MessageReaction,
+	type PartialMessageReaction,
 	RESTJSONErrorCodes,
 	StickerFormatType,
 } from "discord.js";

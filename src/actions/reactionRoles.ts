@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { container } from "@sapphire/framework";
-import {
+import type {
 	MessageReaction,
 	PartialMessageReaction,
 	PartialUser,

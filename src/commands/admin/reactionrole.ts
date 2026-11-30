@@ -1,4 +1,7 @@
-import { ApplicationCommandRegistry, Awaitable } from "@sapphire/framework";
+import type {
+	ApplicationCommandRegistry,
+	Awaitable,
+} from "@sapphire/framework";
 import { Subcommand } from "@sapphire/plugin-subcommands";
 import {
 	InteractionContextType,
