@@ -6,6 +6,7 @@
 	"scripts": {
 		"db": "bun drizzle-kit",
 		"format": "bun biome format --write .",
+		"lint": "bun biome check --write .",
 		"start": "bun src/index.ts",
 		"prepare": "husky"
 	},
@@ -15,7 +16,7 @@
 		]
 	},
 	"lint-staged": {
-		"*": "biome format --write --no-errors-on-unmatched --files-ignore-unknown=true",
+		"*": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
 		"*.ts": "bun check"
 	},
 	"dependencies": {

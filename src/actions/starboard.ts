@@ -1,4 +1,3 @@
-import { and, eq } from "drizzle-orm";
 import { container } from "@sapphire/framework";
 import {
 	DiscordAPIError,
@@ -9,6 +8,7 @@ import {
 	RESTJSONErrorCodes,
 	StickerFormatType,
 } from "discord.js";
+import { and, eq } from "drizzle-orm";
 
 import { getGuildSettings } from "~actions/guildSettings";
 

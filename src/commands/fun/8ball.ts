@@ -123,6 +123,7 @@ export class EightBallCommand extends Command {
 
 	private _getResponse(): string {
 		const idx = Math.floor(Math.random() * this._RESPONSES.length);
+		// biome-ignore lint/style/noNonNullAssertion: idx is always in range
 		return this._RESPONSES[idx]!;
 	}
 }

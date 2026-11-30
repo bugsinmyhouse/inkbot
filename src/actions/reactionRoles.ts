@@ -1,4 +1,3 @@
-import { and, eq } from "drizzle-orm";
 import { container } from "@sapphire/framework";
 import type {
 	MessageReaction,
@@ -6,6 +5,7 @@ import type {
 	PartialUser,
 	User,
 } from "discord.js";
+import { and, eq } from "drizzle-orm";
 
 import db from "~database";
 import { reactionRoles } from "~database/schema";
