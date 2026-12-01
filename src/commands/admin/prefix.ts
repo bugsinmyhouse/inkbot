@@ -24,27 +24,37 @@ export class PrefixCommand extends Command {
 	public override registerApplicationCommands(
 		registry: ApplicationCommandRegistry,
 	): Awaitable<void> {
-		registry.registerChatInputCommand((builder) => {
-			return builder
-				.setName(this.name)
-				.setDescription(this.description)
-				.setContexts(InteractionContextType.Guild)
-				.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-				.addStringOption((option) => {
-					return option
-						.setName("prefix")
-						.setDescription(`the new prefix (default: ${DEFAULT_PREFIX})`)
-						.setRequired(true)
-						.setMaxLength(16);
-				})
-				.addBooleanOption((option) => {
-					return option
-						.setName("space")
-						.setDescription(
-							"require a space between the prefix and command (default: false)",
-						);
-				});
-		});
+		registry.registerChatInputCommand(
+			(builder) => {
+				return builder
+					.setName(this.name)
+					.setDescription(this.description)
+					.setContexts(InteractionContextType.Guild)
+					.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+					.addStringOption((option) => {
+						return option
+							.setName("prefix")
+							.setDescription(`the new prefix (default: ${DEFAULT_PREFIX})`)
+							.setRequired(true)
+							.setMaxLength(16);
+					})
+					.addBooleanOption((option) => {
+						return option
+							.setName("space")
+							.setDescription(
+								"require a space between the prefix and command (default: false)",
+							);
+					});
+			},
+			{
+				idHints: [
+					// prod
+					"1577161673645498413",
+					// rin dev
+					"1577160940510777488",
+				],
+			},
+		);
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
