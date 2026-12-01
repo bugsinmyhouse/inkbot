@@ -84,6 +84,8 @@ export class CoinCommand extends Subcommand {
 			},
 			{
 				idHints: [
+					// prod
+					"1577114841464967339",
 					// rin dev
 					"1577109143616098397",
 				],
