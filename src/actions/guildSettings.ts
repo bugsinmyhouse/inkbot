@@ -1,6 +1,8 @@
 import db from "~database";
 import { guildSettings } from "~database/schema";
 
+export const DEFAULT_PREFIX = "!";
+
 export const getGuildSettings = (guildId: string) => {
 	return db.query.guildSettings.findFirst({
 		where: { guildId },
