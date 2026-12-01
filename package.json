@@ -4,7 +4,7 @@
 	"main": "src/index.ts",
 	"type": "module",
 	"scripts": {
-		"db": "bun drizzle-kit",
+		"db": "bun --bun drizzle-kit",
 		"format": "bun biome format --write .",
 		"lint": "bun biome check --write .",
 		"start": "bun src/index.ts",
