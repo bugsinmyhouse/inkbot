@@ -1,14 +1,17 @@
 import type {
 	ApplicationCommandRegistry,
+	Args,
 	Awaitable,
 } from "@sapphire/framework";
 import { Subcommand } from "@sapphire/plugin-subcommands";
 import {
 	type ChatInputCommandInteraction,
 	InteractionContextType,
+	type Message,
 	MessageFlags,
 	TimestampStyles,
 	time,
+	type User,
 } from "discord.js";
 
 import {
@@ -29,9 +32,22 @@ export class CoinCommand extends Subcommand {
 			aliases: ["binkycoin", "bc"],
 			description: "₿inkycoin, the world's worst currency",
 			subcommands: [
-				{ name: "balance", chatInputRun: "chatInputBalance" },
-				{ name: "send", chatInputRun: "chatInputSend" },
-				{ name: "daily", chatInputRun: "chatInputDaily" },
+				{
+					name: "balance",
+					chatInputRun: "chatInputBalance",
+					messageRun: "messageBalance",
+					default: true,
+				},
+				{
+					name: "send",
+					chatInputRun: "chatInputSend",
+					messageRun: "messageSend",
+				},
+				{
+					name: "daily",
+					chatInputRun: "chatInputDaily",
+					messageRun: "messageDaily",
+				},
 			],
 		});
 	}
@@ -95,55 +111,105 @@ export class CoinCommand extends Subcommand {
 
 	public async chatInputBalance(interaction: ChatInputCommandInteraction) {
 		const user = interaction.options.getUser("user") ?? interaction.user;
-		const balance = await getBalance(user.id);
-		const who = user.id === interaction.user.id ? "you have" : `${user} has`;
-		return interaction.reply(`${who} **${balance}₿**`);
+		return interaction.reply(await this._balance(interaction.user, user));
+	}
+
+	public async messageBalance(message: Message, args: Args) {
+		const user = (await args.pickResult("user")).unwrapOr(message.author);
+		return message.reply(await this._balance(message.author, user));
 	}
 
 	public chatInputSend(interaction: ChatInputCommandInteraction) {
-		if (!interaction.inGuild()) {
-			return interaction.reply({
-				content: "you can only send ₿inkycoin in a server",
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-
-		const user = interaction.options.getUser("user", true);
-		const amount = interaction.options.getInteger("amount", true);
-
-		if (user.id === interaction.user.id || user.bot) {
-			return interaction.reply({
-				content: "you can't send ₿inkycoin to yourself or a bot",
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-
-		const balance = transfer(interaction.user.id, user.id, amount);
-		if (balance === null) {
-			return interaction.reply({
-				content: `you don't have ${amount}₿`,
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-
+		const { error, ...reply } = this._send(
+			interaction.user,
+			interaction.inGuild(),
+			interaction.options.getUser("user", true),
+			interaction.options.getInteger("amount", true),
+		);
 		return interaction.reply({
-			content: `${interaction.user} sent **${amount}₿** to ${user}`,
-			allowedMentions: { users: [user.id] },
+			...reply,
+			flags: error ? MessageFlags.Ephemeral : undefined,
 		});
 	}
 
+	public async messageSend(message: Message, args: Args) {
+		const user = await args.pickResult("user");
+		const amount = await args.pickResult("integer", {
+			minimum: 1,
+			maximum: Number.MAX_SAFE_INTEGER,
+		});
+		if (user.isErr() || amount.isErr()) {
+			return message.reply(
+				`usage: \`${args.commandContext.commandPrefix}${args.commandContext.commandName} send <user> <amount>\``,
+			);
+		}
+		const { error: _, ...reply } = this._send(
+			message.author,
+			message.inGuild(),
+			user.unwrap(),
+			amount.unwrap(),
+		);
+		return message.reply(reply);
+	}
+
 	public chatInputDaily(interaction: ChatInputCommandInteraction) {
-		const balance = claimDaily(interaction.user.id);
+		const { error, content } = this._daily(interaction.user);
+		return interaction.reply({
+			content,
+			flags: error ? MessageFlags.Ephemeral : undefined,
+		});
+	}
+
+	public messageDaily(message: Message) {
+		return message.reply(this._daily(message.author).content);
+	}
+
+	private async _balance(self: User, user: User) {
+		const balance = await getBalance(user.id);
+		const who = user.id === self.id ? "you have" : `${user} has`;
+		return `${who} **${balance}₿**`;
+	}
+
+	private _send(self: User, inGuild: boolean, user: User, amount: number) {
+		if (!inGuild) {
+			return {
+				error: true,
+				content: "you can only send ₿inkycoin in a server",
+			};
+		}
+
+		if (user.id === self.id || user.bot) {
+			return {
+				error: true,
+				content: "you can't send ₿inkycoin to yourself or a bot",
+			};
+		}
+
+		const balance = transfer(self.id, user.id, amount);
+		if (balance === null) {
+			return { error: true, content: `you don't have ${amount}₿` };
+		}
+
+		return {
+			error: false,
+			content: `${self} sent **${amount}₿** to ${user}`,
+			allowedMentions: { users: [user.id] },
+		};
+	}
+
+	private _daily(self: User) {
+		const balance = claimDaily(self.id);
 		if (balance === null) {
 			const nextDaily = new Date();
 			nextDaily.setUTCHours(24, 0, 0, 0);
-			return interaction.reply({
+			return {
+				error: true,
 				content: `you already claimed today's ₿inkycoin, come back ${time(nextDaily, TimestampStyles.RelativeTime)} (midnight UTC)`,
-				flags: MessageFlags.Ephemeral,
-			});
+			};
 		}
-		return interaction.reply(
-			`you claimed **${DAILY_AMOUNT}₿**! you now have **${balance}₿**`,
-		);
+		return {
+			error: false,
+			content: `you claimed **${DAILY_AMOUNT}₿**! you now have **${balance}₿**`,
+		};
 	}
 }

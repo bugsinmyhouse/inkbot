@@ -8,6 +8,7 @@ import {
 	type ChatInputCommandInteraction,
 	type ContextMenuCommandInteraction,
 	EmbedBuilder,
+	type Message,
 } from "discord.js";
 
 export class EightBallCommand extends Command {
@@ -71,6 +72,19 @@ export class EightBallCommand extends Command {
 						iconURL: interaction.user.displayAvatarURL(),
 					})
 					.setDescription(userMsg),
+				new EmbedBuilder()
+					.setAuthor({
+						name: "8 ball",
+						iconURL: "https://i.imgur.com/5tk7x8K.jpeg",
+					})
+					.setDescription(this._getResponse()),
+			],
+		});
+	}
+
+	public override async messageRun(message: Message) {
+		return message.reply({
+			embeds: [
 				new EmbedBuilder()
 					.setAuthor({
 						name: "8 ball",

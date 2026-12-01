@@ -1,7 +1,9 @@
 import {
 	type ApplicationCommandRegistry,
+	type Args,
 	type Awaitable,
 	Command,
+	type MessageCommand,
 } from "@sapphire/framework";
 import { Subcommand } from "@sapphire/plugin-subcommands";
 import {
@@ -9,6 +11,7 @@ import {
 	ApplicationCommandOptionType,
 	type ChatInputCommandInteraction,
 	EmbedBuilder,
+	type Message,
 	MessageFlags,
 } from "discord.js";
 
@@ -68,7 +71,34 @@ export class HelpCommand extends Command {
 		return interaction.reply({ embeds: [this._getCommandListEmbed()] });
 	}
 
-	private _getCommandEmbed(command: Command): EmbedBuilder {
+	public override async messageRun(
+		message: Message,
+		args: Args,
+		context: MessageCommand.RunContext,
+	) {
+		// mention prefixes render as raw <@id> inside code blocks
+		const prefix = context.commandPrefix.startsWith("<@")
+			? `@${this.container.client.user?.username} `
+			: context.commandPrefix;
+		const commandName = (await args.pickResult("string")).unwrapOr(null);
+		if (commandName) {
+			const command = this.container.stores
+				.get("commands")
+				.get(commandName.toLowerCase());
+			if (!command?.supportsMessageCommands()) {
+				return message.reply(`command \`${commandName}\` not found`);
+			}
+
+			return message.reply({
+				embeds: [this._getCommandEmbed(command, prefix)],
+			});
+		}
+
+		return message.reply({ embeds: [this._getCommandListEmbed(prefix)] });
+	}
+
+	// prefix is only set for message commands; slash commands get "/" and no aliases
+	private _getCommandEmbed(command: Command, prefix?: string): EmbedBuilder {
 		// annoying that i have to fetch these from the application command cache
 		// because sapphire doesn't store them on the subcommand class but Whatever.  Fine.
 		const appOptions =
@@ -79,11 +109,11 @@ export class HelpCommand extends Command {
 
 		const embed = new EmbedBuilder()
 			.setTitle(
-				`\`/${[command.name, ...args.map((arg) => arg.usage)].join(" ")}\``,
+				`\`${prefix ?? "/"}${[command.name, ...args.map((arg) => arg.usage)].join(" ")}\``,
 			)
 			.setDescription(command.description || "no description found");
 
-		if (command.aliases.length > 0) {
+		if (prefix !== undefined && command.aliases.length > 0) {
 			embed.addFields({
 				name: "aliases",
 				value: command.aliases.map((alias) => `\`${alias}\``).join(", "),
@@ -118,7 +148,7 @@ export class HelpCommand extends Command {
 				const subArgs = this._getArguments(options ?? []).map(
 					(arg) => arg.usage,
 				);
-				const usage = `\`/${[command.name, ...path, ...subArgs].join(" ")}\``;
+				const usage = `\`${prefix ?? "/"}${[command.name, ...path, ...subArgs].join(" ")}\``;
 				return description ? `${usage} - ${description}` : usage;
 			};
 
@@ -155,17 +185,18 @@ export class HelpCommand extends Command {
 			}));
 	}
 
-	private _getCommandListEmbed(): EmbedBuilder {
+	private _getCommandListEmbed(prefix?: string): EmbedBuilder {
 		const commandsStore = this.container.stores.get("commands");
 
 		const embed = new EmbedBuilder()
 			.setTitle("available commands")
 			.setDescription(
-				"use `/help <command>` for more information on a specific command.",
+				`use \`${prefix ?? "/"}help <command>\` for more information on a specific command.`,
 			);
 
 		const categories = new Map<string, string[]>();
 		for (const command of commandsStore.values()) {
+			if (prefix !== undefined && !command.supportsMessageCommands()) continue;
 			const category = command.category || "general";
 
 			if (!categories.has(category)) {
