@@ -1,0 +1,275 @@
+{
+	"version": "7",
+	"dialect": "sqlite",
+	"id": "59afeffb-3ca9-414a-bbc5-d3d70678a87e",
+	"prevIds": ["a9644a13-086a-464a-998d-1a2ca5d1e78c"],
+	"ddl": [
+		{
+			"name": "coin_wallets",
+			"entityType": "tables"
+		},
+		{
+			"name": "guild_settings",
+			"entityType": "tables"
+		},
+		{
+			"name": "reaction_roles",
+			"entityType": "tables"
+		},
+		{
+			"name": "starboard_blacklist",
+			"entityType": "tables"
+		},
+		{
+			"name": "starboard_emojis",
+			"entityType": "tables"
+		},
+		{
+			"name": "starboard_messages",
+			"entityType": "tables"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "userId",
+			"entityType": "columns",
+			"table": "coin_wallets"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "balance",
+			"entityType": "columns",
+			"table": "coin_wallets"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "lastDaily",
+			"entityType": "columns",
+			"table": "coin_wallets"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "guildId",
+			"entityType": "columns",
+			"table": "guild_settings"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "prefix",
+			"entityType": "columns",
+			"table": "guild_settings"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "starboardChannelId",
+			"entityType": "columns",
+			"table": "guild_settings"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "starboardEnabled",
+			"entityType": "columns",
+			"table": "guild_settings"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "guildId",
+			"entityType": "columns",
+			"table": "reaction_roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "channelId",
+			"entityType": "columns",
+			"table": "reaction_roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "messageId",
+			"entityType": "columns",
+			"table": "reaction_roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "emoji",
+			"entityType": "columns",
+			"table": "reaction_roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "roleId",
+			"entityType": "columns",
+			"table": "reaction_roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "guildId",
+			"entityType": "columns",
+			"table": "starboard_blacklist"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "channelId",
+			"entityType": "columns",
+			"table": "starboard_blacklist"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "guildId",
+			"entityType": "columns",
+			"table": "starboard_emojis"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "emoji",
+			"entityType": "columns",
+			"table": "starboard_emojis"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "threshold",
+			"entityType": "columns",
+			"table": "starboard_emojis"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "messageId",
+			"entityType": "columns",
+			"table": "starboard_messages"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "emoji",
+			"entityType": "columns",
+			"table": "starboard_messages"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "starboardMessageId",
+			"entityType": "columns",
+			"table": "starboard_messages"
+		},
+		{
+			"columns": ["messageId", "emoji"],
+			"nameExplicit": false,
+			"name": "reaction_roles_pk",
+			"entityType": "pks",
+			"table": "reaction_roles"
+		},
+		{
+			"columns": ["guildId", "channelId"],
+			"nameExplicit": false,
+			"name": "starboard_blacklist_pk",
+			"entityType": "pks",
+			"table": "starboard_blacklist"
+		},
+		{
+			"columns": ["guildId", "emoji"],
+			"nameExplicit": false,
+			"name": "starboard_emojis_pk",
+			"entityType": "pks",
+			"table": "starboard_emojis"
+		},
+		{
+			"columns": ["messageId", "emoji"],
+			"nameExplicit": false,
+			"name": "starboard_messages_pk",
+			"entityType": "pks",
+			"table": "starboard_messages"
+		},
+		{
+			"columns": ["userId"],
+			"nameExplicit": false,
+			"name": "coin_wallets_pk",
+			"table": "coin_wallets",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["guildId"],
+			"nameExplicit": false,
+			"name": "guild_settings_pk",
+			"table": "guild_settings",
+			"entityType": "pks"
+		}
+	],
+	"renames": []
+}

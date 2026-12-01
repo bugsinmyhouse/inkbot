@@ -7,6 +7,7 @@ import {
 
 export const guildSettings = sqliteTable("guild_settings", {
 	guildId: text().primaryKey(),
+	prefix: text(),
 	starboardChannelId: text(),
 	starboardEnabled: integer({ mode: "boolean" }).notNull().default(false),
 });
