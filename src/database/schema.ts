@@ -51,3 +51,9 @@ export const reactionRoles = sqliteTable(
 	},
 	(t) => [primaryKey({ columns: [t.messageId, t.emoji] })],
 );
+
+export const coinWallets = sqliteTable("coin_wallets", {
+	userId: text().primaryKey(),
+	balance: integer().notNull().default(0),
+	lastDaily: integer({ mode: "timestamp" }),
+});
