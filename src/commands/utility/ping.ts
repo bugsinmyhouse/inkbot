@@ -4,7 +4,11 @@ import {
 	type Awaitable,
 	Command,
 } from "@sapphire/framework";
-import { type ChatInputCommandInteraction, MessageFlags } from "discord.js";
+import {
+	type ChatInputCommandInteraction,
+	type Message,
+	MessageFlags,
+} from "discord.js";
 
 export class PingCommand extends Command {
 	public constructor(context: Command.LoaderContext, options: Command.Options) {
@@ -50,5 +54,12 @@ export class PingCommand extends Command {
 		}
 
 		return interaction.editReply("failed to retrieve ping");
+	}
+
+	public override async messageRun(message: Message) {
+		const msg = await message.reply("ping...");
+		const diff = msg.createdTimestamp - message.createdTimestamp;
+		const ping = Math.round(this.container.client.ws.ping);
+		return msg.edit(`pong! round trip: ${diff}ms, heartbeat: ${ping}ms`);
 	}
 }

@@ -21,8 +21,12 @@ const client = new SapphireClient({
 		GatewayIntentBits.MessageContent,
 	],
 	loadMessageCommandListeners: true,
-	// reactions on uncached (older) messages arrive as partials
-	partials: [Partials.Message, Partials.Reaction, Partials.User],
+	partials: [
+		Partials.Channel,
+		Partials.Message,
+		Partials.Reaction,
+		Partials.User,
+	],
 	logger: {
 		level: env.NODE_ENV === "development" ? LogLevel.Debug : LogLevel.Info,
 	},
