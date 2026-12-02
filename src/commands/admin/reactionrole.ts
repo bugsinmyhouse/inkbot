@@ -199,16 +199,18 @@ export class ReactionRoleCommand extends Subcommand {
 		if (!interaction.inGuild()) return;
 
 		const rows = await listReactionRoles(interaction.guildId);
+		if (!rows.length) {
+			return interaction.reply({
+				content: "no reaction roles set",
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+
 		const lines = rows.map(
 			({ channelId, messageId, emoji, roleId }) =>
 				`${messageLink(channelId, messageId, interaction.guildId)} ${formatEmojiKey(emoji)} — <@&${roleId}>`,
 		);
 
-		return replyPaginatedList(
-			interaction,
-			"reaction roles",
-			lines,
-			"no reaction roles set",
-		);
+		return replyPaginatedList(interaction, "reaction roles", lines);
 	}
 }

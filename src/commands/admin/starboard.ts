@@ -280,16 +280,18 @@ export class StarboardCommand extends Subcommand {
 		if (!interaction.inGuild()) return;
 
 		const emojis = await listStarboardEmojis(interaction.guildId);
+		if (!emojis.length) {
+			return interaction.reply({
+				content: "no starboard emojis set",
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+
 		const lines = emojis.map(
 			({ emoji, threshold }) => `${formatEmojiKey(emoji)} — ${threshold}`,
 		);
 
-		return replyPaginatedList(
-			interaction,
-			"starboard emojis",
-			lines,
-			"no starboard emojis set",
-		);
+		return replyPaginatedList(interaction, "starboard emojis", lines);
 	}
 
 	public async chatInputBlacklistAdd(

@@ -1,34 +1,33 @@
 import { PaginatedMessage } from "@sapphire/discord.js-utilities";
 import { chunk } from "@sapphire/utilities";
 import {
+	type APIEmbed,
 	ButtonStyle,
 	type ChatInputCommandInteraction,
 	ComponentType,
+	type Message,
 	MessageFlags,
 } from "discord.js";
 
 export const replyPaginatedList = async (
-	interaction: ChatInputCommandInteraction,
+	target: ChatInputCommandInteraction | Message,
 	title: string,
 	lines: string[],
-	emptyMessage: string,
+	ephemeral = true,
 ) => {
-	if (!lines.length) {
-		return interaction.reply({
-			content: emptyMessage,
-			flags: MessageFlags.Ephemeral,
-		});
-	}
+	const flags = ephemeral ? MessageFlags.Ephemeral : undefined;
+	// message replies can't be ephemeral
+	const reply = (options: { embeds: APIEmbed[] }) =>
+		"deferReply" in target
+			? target.reply({ ...options, flags })
+			: target.reply(options);
 
 	const pages = chunk(lines, 20);
 	if (pages.length === 1) {
-		return interaction.reply({
-			embeds: [{ title, description: lines.join("\n") }],
-			flags: MessageFlags.Ephemeral,
-		});
+		return reply({ embeds: [{ title, description: lines.join("\n") }] });
 	}
 
-	await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+	if ("deferReply" in target) await target.deferReply({ flags });
 	const paginatedMsg = new PaginatedMessage().setActions([
 		{
 			customId: "@sapphire/paginated-messages.previousPage",
@@ -55,5 +54,5 @@ export const replyPaginatedList = async (
 			embed.setTitle(title).setDescription(page.join("\n")),
 		);
 	}
-	return paginatedMsg.run(interaction);
+	return paginatedMsg.run(target);
 };
