@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 
 import db from "~database";
 import { coinWallets } from "~database/schema";
@@ -9,6 +9,14 @@ export const getBalance = async (userId: string) => {
 	});
 	return wallet?.balance ?? 0;
 };
+
+export const getTopWallets = (limit: number) =>
+	db
+		.select()
+		.from(coinWallets)
+		.orderBy(desc(coinWallets.balance))
+		.limit(limit)
+		.all();
 
 export const addBalance = (userId: string, amount: number) => {
 	if (!Number.isSafeInteger(amount) || amount <= 0) {

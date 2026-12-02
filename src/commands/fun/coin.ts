@@ -6,6 +6,7 @@ import type {
 import { Subcommand } from "@sapphire/plugin-subcommands";
 import {
 	type ChatInputCommandInteraction,
+	type Guild,
 	InteractionContextType,
 	type Message,
 	MessageFlags,
@@ -18,8 +19,10 @@ import {
 	claimDaily,
 	DAILY_AMOUNT,
 	getBalance,
+	getTopWallets,
 	transfer,
 } from "~actions/currency";
+import { replyPaginatedList } from "~utils/pagination";
 
 export class CoinCommand extends Subcommand {
 	public constructor(
@@ -46,6 +49,11 @@ export class CoinCommand extends Subcommand {
 					name: "daily",
 					chatInputRun: "chatInputDaily",
 					messageRun: "messageDaily",
+				},
+				{
+					name: "top",
+					chatInputRun: "chatInputTop",
+					messageRun: "messageTop",
 				},
 			],
 		});
@@ -95,6 +103,11 @@ export class CoinCommand extends Subcommand {
 						return command
 							.setName("daily")
 							.setDescription(`claim your daily ${DAILY_AMOUNT}₿`);
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("top")
+							.setDescription("lists the richest members of the server");
 					});
 			},
 			{
@@ -163,10 +176,45 @@ export class CoinCommand extends Subcommand {
 		return message.reply(this._daily(message.author).content);
 	}
 
+	public async chatInputTop(interaction: ChatInputCommandInteraction) {
+		if (!interaction.guild) {
+			return interaction.reply({
+				content: "leaderboards only work in a server",
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+		return this._top(interaction, interaction.guild);
+	}
+
+	public async messageTop(message: Message) {
+		if (!message.guild) {
+			return message.reply("leaderboards only work in a server");
+		}
+		return this._top(message, message.guild);
+	}
+
 	private async _balance(self: User, user: User) {
 		const balance = await getBalance(user.id);
 		const who = user.id === self.id ? "you have" : `${user} has`;
 		return `${who} **${balance}₿**`;
+	}
+
+	private async _top(
+		target: ChatInputCommandInteraction | Message,
+		guild: Guild,
+	) {
+		const wallets = getTopWallets(100);
+		const members = wallets.length
+			? await guild.members.fetch({ user: wallets.map((w) => w.userId) })
+			: new Map();
+		const lines = wallets
+			.filter((w) => members.has(w.userId))
+			.map((w, i) => `${i + 1}. <@${w.userId}> **${w.balance}₿**`);
+		if (!lines.length) {
+			return target.reply("nobody here has any ₿inkycoin yet");
+		}
+
+		return replyPaginatedList(target, `richest in ${guild.name}`, lines, false);
 	}
 
 	private _send(self: User, inGuild: boolean, user: User, amount: number) {
