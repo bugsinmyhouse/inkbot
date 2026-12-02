@@ -39,6 +39,8 @@ export class SlotsCommand extends Command {
 			},
 			{
 				idHints: [
+					// prod
+					"1577501114935410728",
 					// rin dev
 					"1577497650830245988",
 				],
