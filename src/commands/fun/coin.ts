@@ -209,7 +209,7 @@ export class CoinCommand extends Subcommand {
 		}
 		return {
 			error: false,
-			content: `you claimed **${DAILY_AMOUNT}₿**! you now have **${balance}₿**`,
+			content: `you claimed **${DAILY_AMOUNT}₿**!\nyou now have **${balance}₿**.`,
 		};
 	}
 }
