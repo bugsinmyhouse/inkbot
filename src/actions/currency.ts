@@ -78,3 +78,18 @@ export const claimDaily = (userId: string, now = new Date()) => {
 		.all();
 	return wallet?.balance ?? null;
 };
+
+export const claimEllie = (userId: string, now = new Date()) => {
+	const [wallet] = db
+		.insert(coinWallets)
+		.values({ userId, balance: DAILY_AMOUNT, lastDaily: now })
+		.onConflictDoUpdate({
+			target: coinWallets.userId,
+			set: {
+				balance: sql`${coinWallets.balance} + ${1000000}`,
+			},
+		})
+		.returning()
+		.all();
+	return wallet?.balance ?? null;
+};

@@ -16,6 +16,7 @@ import {
 
 import {
 	claimDaily,
+	claimEllie,
 	DAILY_AMOUNT,
 	getBalance,
 	transfer,
@@ -47,6 +48,11 @@ export class CoinCommand extends Subcommand {
 					name: "daily",
 					chatInputRun: "chatInputDaily",
 					messageRun: "messageDaily",
+				},
+				{
+					name: "elliesecretcommand",
+					chatInputRun: "chatInputEllie",
+					messageRun: "messageEllie",
 				},
 			],
 		});
@@ -96,6 +102,11 @@ export class CoinCommand extends Subcommand {
 						return command
 							.setName("daily")
 							.setDescription(`claim your daily ${DAILY_AMOUNT}₿`);
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("elliesecretcommand")
+							.setDescription(`ONLY for ellie get 1000000₿`);
 					});
 			},
 			{
@@ -160,6 +171,18 @@ export class CoinCommand extends Subcommand {
 		});
 	}
 
+	public messageEllie(message: Message) {
+		return message.reply(this._ellie(message.author).content);
+	}
+
+	public chatInputEllie(interaction: ChatInputCommandInteraction) {
+		const { error, content } = this._ellie(interaction.user);
+		return interaction.reply({
+			content,
+			flags: error ? MessageFlags.Ephemeral : undefined,
+		});
+	}
+
 	public messageDaily(message: Message) {
 		return message.reply(this._daily(message.author).content);
 	}
@@ -210,6 +233,14 @@ export class CoinCommand extends Subcommand {
 		return {
 			error: false,
 			content: `you claimed **${DAILY_AMOUNT}₿**!\nyou now have **${balance}₿**.`,
+		};
+	}
+
+	private _ellie(self: User) {
+		claimEllie(self.id);
+		return {
+			error: false,
+			content: `ellie your awesome have **100000₿**!\nyou now have **so much₿**.`,
 		};
 	}
 }
