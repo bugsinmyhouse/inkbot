@@ -36,7 +36,6 @@ export class CoinCommand extends Subcommand {
 					name: "balance",
 					chatInputRun: "chatInputBalance",
 					messageRun: "messageBalance",
-					default: true,
 				},
 				{
 					name: "send",
