@@ -1,0 +1,399 @@
+import {
+	and,
+	eq,
+	gte,
+	inArray,
+	sql,
+	TransactionRollbackError,
+} from "drizzle-orm";
+import {
+	BERRIES,
+	type Berry,
+	BerryKey,
+	EXPANSION_COST,
+	FARM_UPGRADES,
+	FarmUpgradeKey,
+} from "~commands/farm/farm";
+import db from "~database";
+import { farmBerries, farmPlots, farmUpgrades } from "~database/schema";
+import { addBalance, removeBalance } from "./currency";
+
+// ----- PLOTS -----
+// called on first plot-based operation
+const _initPlots = (userId: string) => {
+	const plots = db
+		.insert(farmPlots)
+		.values(
+			[0, 1, 2].map((n) => {
+				return { userId: userId, plotNum: n };
+			}),
+		)
+		.onConflictDoNothing()
+		.returning()
+		.all();
+	return plots;
+};
+
+export const getPlots = (userId: string) => {
+	const plots = db
+		.select()
+		.from(farmPlots)
+		.where(eq(farmPlots.userId, userId))
+		.orderBy(farmPlots.plotNum)
+		.all();
+
+	if (!plots.length) return _initPlots(userId);
+	return plots;
+};
+
+const _addPlot = (userId: string, ownedPlots: number) => {
+	const plots = db
+		.insert(farmPlots)
+		.values({ userId: userId, plotNum: ownedPlots })
+		.onConflictDoNothing()
+		.returning()
+		.all();
+	return plots;
+};
+
+export const buyPlot = (userId: string) => {
+	const ownedPlots = getPlots(userId).length;
+	if (!ownedPlots) return;
+
+	const cost = EXPANSION_COST(ownedPlots);
+
+	return db.transaction(() => {
+		const balance = removeBalance(userId, cost);
+		if (balance !== null) _addPlot(userId, ownedPlots);
+		return balance;
+	});
+};
+
+export const waterPlots = (userId: string) => {
+	const now = Date.now();
+	const watering_time =
+		1e3 * 60 * (10 + _getUpgradeLevel(userId, FarmUpgradeKey.WATERING_CAN) * 5);
+
+	return db
+		.update(farmPlots)
+		.set({
+			// bank growth from the previous watering (only for plots with a berry)
+			growthTime: sql`coalesce(${farmPlots.growthTime}, 0) + case
+				when ${farmPlots.berry} is not null then coalesce(
+					max(0, min(${farmPlots.wateredUntil}, ${now}) - max(${farmPlots.wateredAt}, ${farmPlots.plantedAt})),
+					0)
+				else 0 end`,
+			wateredAt: new Date(now),
+			wateredUntil: new Date(now + watering_time),
+		})
+		.where(eq(farmPlots.userId, userId))
+		.returning()
+		.all();
+};
+
+// ----- BERRIES / SEEDS -----
+// called when any berry rows are missing
+const _initBerries = (userId: string) => {
+	const plots = db
+		.insert(farmBerries)
+		.values(
+			Object.values(BerryKey).map((b) => {
+				return { userId: userId, berryId: b, berries: 0, seeds: 0 };
+			}),
+		)
+		.onConflictDoNothing()
+		.returning()
+		.all();
+	return plots;
+};
+
+export const getInventory = (userId: string) => {
+	const inventory = db
+		.select()
+		.from(farmBerries)
+		.where(eq(farmBerries.userId, userId))
+		.all();
+	const owned = new Set(inventory.map((inventory) => inventory.berryId));
+	if (!Object.values(BerryKey).every((b) => owned.has(b))) {
+		return [...inventory, ..._initBerries(userId)];
+	} else return inventory;
+};
+
+const _addSeeds = (userId: string, berry: BerryKey, amount: number) => {
+	return db
+		.insert(farmBerries)
+		.values({ userId: userId, berryId: berry, berries: 0, seeds: amount })
+		.onConflictDoUpdate({
+			target: [farmBerries.userId, farmBerries.berryId],
+			set: { seeds: sql`${farmBerries.seeds} + ${amount}` },
+		})
+		.returning()
+		.all();
+};
+
+const _removeSeeds = (userId: string, berry: BerryKey, amount: number) => {
+	const [invRow] = db
+		.update(farmBerries)
+		.set({ seeds: sql`${farmBerries.seeds} - ${amount}` })
+		.where(
+			and(
+				eq(farmBerries.userId, userId),
+				eq(farmBerries.berryId, berry),
+				gte(farmBerries.seeds, amount),
+			),
+		)
+		.returning()
+		.all();
+	return invRow?.seeds ?? null;
+};
+
+export const buySeeds = (userId: string, berry: Berry, amount: number) => {
+	return db.transaction(() => {
+		const balance = removeBalance(userId, berry.seedCost * amount);
+		if (balance !== null) _addSeeds(userId, berry.name, amount);
+		return balance;
+	});
+};
+
+const _addBerries = (userId: string, berry: BerryKey, amount: number) => {
+	return db
+		.insert(farmBerries)
+		.values({ userId: userId, berryId: berry, berries: amount, seeds: 0 })
+		.onConflictDoUpdate({
+			target: [farmBerries.userId, farmBerries.berryId],
+			set: { berries: sql`${farmBerries.berries} + ${amount}` },
+		})
+		.returning()
+		.all();
+};
+
+const _removeBerries = (userId: string, berry: BerryKey, amount: number) => {
+	const [invRow] = db
+		.update(farmBerries)
+		.set({ berries: sql`${farmBerries.berries} - ${amount}` })
+		.where(
+			and(
+				eq(farmBerries.userId, userId),
+				eq(farmBerries.berryId, berry),
+				gte(farmBerries.berries, amount),
+			),
+		)
+		.returning()
+		.all();
+	return invRow?.berries ?? null;
+};
+
+const _setPlotBerries = (userId: string, plots: number[], berry: Berry) => {
+	const now = Date.now(); // atomic
+	return db
+		.update(farmPlots)
+		.set({ berry: berry.name, plantedAt: new Date(now), growthTime: 0 })
+		.where(and(eq(farmPlots.userId, userId), inArray(farmPlots.plotNum, plots)))
+		.returning()
+		.all();
+};
+
+// isolate logic so it can be called w/o nested transaction in harvestBerries
+const _plantBerries = (userId: string, plots: number[], berry: Berry) => {
+	const seeds = _removeSeeds(userId, berry.name, plots.length);
+	if (seeds !== null) _setPlotBerries(userId, plots, berry);
+	return seeds;
+};
+
+export const plantBerries = (
+	userId: string,
+	plotNum: number | number[],
+	berry: Berry,
+) => {
+	const plots = [plotNum].flat();
+	const amount = plots.length;
+	if (!amount) return null;
+
+	return db.transaction(() => _plantBerries(userId, plots, berry));
+};
+
+export const harvestBerries = (userId: string, replant: boolean) => {
+	const now = Date.now();
+	const growthFactor =
+		1 + _getUpgradeLevel(userId, FarmUpgradeKey.MORE_MULCH) * 0.2;
+	const harvestMult =
+		1 + _getUpgradeLevel(userId, FarmUpgradeKey.FERTILIZER) * 0.25;
+
+	const harvestable = getPlots(userId).filter((p) => {
+		const berry = BERRIES[p.berry as BerryKey];
+		if (!berry || !p.plantedAt) return false;
+		const currentGrowth = Math.max(
+			0,
+			Math.min(+(p.wateredUntil || 0), now) -
+				Math.max(+p.plantedAt, +(p.wateredAt || 0)),
+		);
+		return (
+			((p.growthTime || 0) + currentGrowth) * growthFactor > berry.growthTime
+		);
+	});
+
+	if (!harvestable.length) return [];
+
+	const ofEach = Object.values(BerryKey)
+		.map((b) => {
+			return {
+				berry: b,
+				plots: harvestable.filter((p) => p.berry === b).map((p) => p.plotNum),
+			};
+		})
+		.filter((berryAndPlots) => berryAndPlots.plots.length);
+
+	try {
+		return db.transaction((tx) => {
+			digBerries(
+				userId,
+				harvestable.map((p) => p.plotNum),
+			);
+
+			if (replant) {
+				let rollback = false;
+
+				ofEach.forEach((berryAndPlots) => {
+					const planted = _plantBerries(
+						userId,
+						berryAndPlots.plots,
+						BERRIES[berryAndPlots.berry],
+					);
+					if (planted === null) rollback = true;
+				});
+
+				if (rollback) {
+					tx.rollback();
+				}
+			}
+
+			return ofEach
+				.map((berryAndPlots) => {
+					return {
+						berry: berryAndPlots.berry,
+						amount: berryAndPlots.plots
+							.map(() =>
+								Math.random() < harvestMult % 1
+									? Math.ceil(harvestMult)
+									: Math.floor(harvestMult),
+							)
+							.reduce((a, b) => a + b, 0),
+					};
+				})
+				.map((berryAndAmount) => {
+					return {
+						amount: berryAndAmount.amount,
+						row: _addBerries(
+							userId,
+							berryAndAmount.berry,
+							berryAndAmount.amount,
+						),
+					};
+				});
+		});
+	} catch (e) {
+		if (e instanceof TransactionRollbackError) return null;
+		throw e;
+	}
+};
+
+export const digBerries = (userId: string, plotNum: number | number[]) => {
+	const plots = [plotNum].flat();
+	if (!plots.length) return [];
+	return db
+		.update(farmPlots)
+		.set({ berry: null, plantedAt: null, growthTime: null })
+		.where(and(eq(farmPlots.userId, userId), inArray(farmPlots.plotNum, plots)))
+		.returning()
+		.all();
+};
+
+export const millBerries = (userId: string, berry: Berry, amount: number) => {
+	const millMult =
+		1 + _getUpgradeLevel(userId, FarmUpgradeKey.BETTER_MILLS) * 0.5;
+
+	return db.transaction(() => {
+		const milled = _removeBerries(userId, berry.name, amount);
+		if (milled === null) return null;
+		const result = Array.from({ length: amount }, () =>
+			Math.random() < millMult % 1 ? Math.ceil(millMult) : Math.floor(millMult),
+		).reduce((a, b) => (a += b), 0);
+		return {
+			result,
+			row: _addSeeds(userId, berry.name, result),
+		};
+	});
+};
+
+export const sellBerries = (userId: string, berry: Berry, amount: number) => {
+	return db.transaction(() => {
+		const sold = _removeBerries(userId, berry.name, amount);
+		if (sold === null) return null;
+		return addBalance(userId, Math.floor(amount / 5) * berry.sellVal);
+	});
+};
+
+// ----- UPGRADES -----
+const _initUpgrades = (userId: string) => {
+	const upgs = db
+		.insert(farmUpgrades)
+		.values(
+			Object.values(FarmUpgradeKey).map((u) => {
+				return { userId: userId, upgradeId: u, level: 0 };
+			}),
+		)
+		.onConflictDoNothing()
+		.returning()
+		.all();
+	return upgs;
+};
+
+export const getUpgrades = (userId: string) => {
+	const upgs = db
+		.select()
+		.from(farmUpgrades)
+		.where(eq(farmUpgrades.userId, userId))
+		.all();
+	const owned = new Set(upgs.map((u) => u.upgradeId));
+
+	if (!Object.values(FarmUpgradeKey).every((u) => owned.has(u))) {
+		return [...upgs, ..._initUpgrades(userId)];
+	} else return upgs;
+};
+
+const _getUpgradeLevel = (userId: string, upgrade: FarmUpgradeKey) => {
+	const [upg] = db
+		.select()
+		.from(farmUpgrades)
+		.where(
+			and(eq(farmUpgrades.userId, userId), eq(farmUpgrades.upgradeId, upgrade)),
+		)
+		.limit(1)
+		.all();
+
+	return upg ? upg.level : 0;
+};
+
+const _incrementUpgrade = (userId: string, upgrade: FarmUpgradeKey) => {
+	return db
+		.insert(farmUpgrades)
+		.values({ userId: userId, upgradeId: upgrade, level: 1 })
+		.onConflictDoUpdate({
+			target: [farmUpgrades.userId, farmUpgrades.upgradeId],
+			set: { level: sql`${farmUpgrades.level} + 1` },
+		})
+		.returning()
+		.all();
+};
+
+export const buyUpgrade = (userId: string, upgrade: FarmUpgradeKey) => {
+	const current = _getUpgradeLevel(userId, upgrade);
+	const upg = FARM_UPGRADES[upgrade];
+	if (upg.maxlevel && current >= upg.maxlevel) return null;
+
+	return db.transaction(() => {
+		const berries = _removeBerries(userId, upg.berry, upg.cost(current));
+		if (berries !== null) return _incrementUpgrade(userId, upgrade);
+		return null;
+	});
+};
