@@ -8,7 +8,25 @@ import {
 	type ChatInputCommandInteraction,
 	InteractionContextType,
 	type Message,
+	MessageFlags,
 } from "discord.js";
+import { getBalance } from "~actions/currency";
+import {
+	buyPlot,
+	buySeeds,
+	buyUpgrade,
+	digBerries,
+	getInventory,
+	getPlots,
+	getUpgradeLevel,
+	getUpgrades,
+	growthRate,
+	harvestBerries,
+	millBerries,
+	plantBerries,
+	sellBerries,
+	waterPlots,
+} from "~actions/farming";
 
 export const EXPANSION_COST = (ownedPlots: number) => 4 ** (ownedPlots - 1) * 5;
 
@@ -17,6 +35,12 @@ export enum BerryKey {
 	GOOGIS = "googis",
 	SNUDGE = "snudge",
 }
+
+const validateBerry = (berry: string) => {
+	return Object.values(BerryKey).includes(
+		berry.toString().toLowerCase() as BerryKey,
+	);
+};
 
 export class Berry {
 	name: BerryKey;
@@ -116,7 +140,7 @@ const TUTORIAL = [
 	`you can expand your farm and get more plots for berries with ₿`,
 ].join(`\n`);
 
-export class CoinCommand extends Subcommand {
+export class FarmCommand extends Subcommand {
 	public constructor(
 		context: Subcommand.LoaderContext,
 		options: Subcommand.Options,
@@ -131,6 +155,66 @@ export class CoinCommand extends Subcommand {
 					name: "help",
 					chatInputRun: "chatInputHelp",
 					messageRun: "messageHelp",
+				},
+				{
+					name: "tutorial",
+					chatInputRun: "chatInputTutorial",
+					messageRun: "messageTutorial",
+				},
+				{
+					name: "inventory",
+					chatInputRun: "chatInputInventory",
+					messageRun: "messageInventory",
+				},
+				{
+					name: "water",
+					chatInputRun: "chatInputWater",
+					messageRun: "messageWater",
+				},
+				{
+					name: "plots",
+					chatInputRun: "chatInputPlots",
+					messageRun: "messagePlots",
+				},
+				{
+					name: "seed",
+					chatInputRun: "chatInputSeed",
+					messageRun: "messageSeed",
+				},
+				{
+					name: "plant",
+					chatInputRun: "chatInputPlant",
+					messageRun: "messagePlant",
+				},
+				{
+					name: "dig",
+					chatInputRun: "chatInputDig",
+					messageRun: "messageDig",
+				},
+				{
+					name: "harvest",
+					chatInputRun: "chatInputHarvest",
+					messageRun: "messageHarvest",
+				},
+				{
+					name: "mill",
+					chatInputRun: "chatInputMill",
+					messageRun: "messageMill",
+				},
+				{
+					name: "expand",
+					chatInputRun: "chatInputExpand",
+					messageRun: "messageExpand",
+				},
+				{
+					name: "sell",
+					chatInputRun: "chatInputSell",
+					messageRun: "messageSell",
+				},
+				{
+					name: "upgrade",
+					chatInputRun: "chatInputUpgrade",
+					messageRun: "messageUpgrade",
 				},
 			],
 		});
@@ -154,34 +238,193 @@ export class CoinCommand extends Subcommand {
 							.setDescription(
 								"list farming commands, or learn about a specific command",
 							)
-							.addUserOption((option) => {
+							.addStringOption((option) => {
 								return option
 									.setName("command")
 									.setDescription("which command to learn about");
 							});
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("water")
+							.setDescription(`water your farm plots`);
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("inventory")
+							.setDescription(`check your inventory`);
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("plots")
+							.setDescription(`see the status of your plots`);
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("seed")
+							.setDescription("buy seeds")
+							.addStringOption((option) => {
+								return option
+									.setName("type")
+									.setDescription("type of seed")
+									.setChoices(
+										...Object.values(BerryKey).map((b) => {
+											return { name: b, value: b };
+										}),
+									);
+							})
+							.addIntegerOption((option) => {
+								return option
+									.setName("amount")
+									.setDescription("amount to buy")
+									.setMinValue(1);
+							});
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("plant")
+							.setDescription("plant seeds")
+							.addStringOption((option) => {
+								return option
+									.setName("type")
+									.setDescription("type of seed")
+									.setChoices(
+										...Object.values(BerryKey).map((b) => {
+											return { name: b, value: b };
+										}),
+									)
+									.setRequired(true);
+							})
+							.addStringOption((option) => {
+								return option
+									.setName("plot")
+									.setDescription(
+										"one or more plot numbers, eg. 1 2 3 or 1,2,3 or 1",
+									)
+									.setRequired(true);
+							});
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("dig")
+							.setDescription("dig up one or more plants")
+							.addStringOption((option) => {
+								return option
+									.setName("plot")
+									.setDescription(
+										"one or more plot numbers, eg. 1 2 3 or 1,2,3 or 1",
+									)
+									.setRequired(true);
+							});
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("harvest")
+							.setDescription("harvest your crops!")
+							.addStringOption((option) => {
+								return option
+									.setName("replant")
+									.setDescription(
+										"whether to replant the harvested plants (requires seeds)",
+									)
+									.setChoices(
+										["replant", "no-replant"].map((b) => {
+											return { name: b, value: b };
+										}),
+									)
+									.setRequired(false);
+							});
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("mill")
+							.setDescription("mill berries into seeds")
+							.addStringOption((option) => {
+								return option
+									.setName("type")
+									.setDescription("type of berry")
+									.setChoices(
+										...Object.values(BerryKey).map((b) => {
+											return { name: b, value: b };
+										}),
+									)
+									.setRequired(true);
+							})
+							.addIntegerOption((option) => {
+								return option
+									.setName("amount")
+									.setDescription("amount to mill (1 if left blank)")
+									.setMinValue(1);
+							});
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("expand")
+							.setDescription("expand your farm!")
+							.addStringOption((option) => {
+								return option
+									.setName("buy")
+									.setDescription("confirm you want to buy")
+									.setChoices(
+										["buy", "just looking 👀"].map((b) => {
+											return { name: b, value: b };
+										}),
+									)
+									.setRequired(false);
+							});
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("sell")
+							.setDescription(
+								"sell berries for ₿inkycoin! (only in multiples of 5)",
+							)
+							.addStringOption((option) => {
+								return option
+									.setName("type")
+									.setDescription("type of berry")
+									.setChoices(
+										...Object.values(BerryKey).map((b) => {
+											return { name: b, value: b };
+										}),
+									)
+									.setRequired(true);
+							})
+							.addIntegerOption((option) => {
+								return option
+									.setName("amount")
+									.setDescription("amount to sell (multiples of 5 only...)")
+									.setMinValue(1)
+									.setRequired(true);
+							});
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("upgrade")
+							.setDescription("buy upgrades with berries!")
+							.addStringOption((option) => {
+								return option
+									.setName("id")
+									.setDescription("id of the upgrade")
+									.setChoices(
+										...Object.values(FarmUpgradeKey).map((b) => {
+											return { name: b, value: b };
+										}),
+									)
+									.setRequired(false);
+							})
+							.addStringOption((option) => {
+								return option
+									.setName("buy")
+									.setDescription("confirm you want to buy")
+									.setChoices(
+										["buy", "just looking 👀"].map((b) => {
+											return { name: b, value: b };
+										}),
+									)
+									.setRequired(false);
+							});
 					});
-				// .addSubcommand((command) => {
-				// 	return command
-				// 		.setName("seed")
-				// 		.setDescription("buy seeds")
-				// 		.addStringOption((option) => {
-				// 			return option
-				// 				.setName("type")
-				// 				.setDescription("type of seed")
-				// 				.setChoices(...Object.keys(BERRIES).map(b => {return {name: b, value: b}}))
-				// 		})
-				// 		.addIntegerOption((option) => {
-				// 			return option
-				// 				.setName("amount")
-				// 				.setDescription("amount to buy")
-				// 				.setMinValue(1);
-				// 		});
-				// })
-				// .addSubcommand((command) => {
-				// 	return command
-				// 		.setName("water")
-				// 		.setDescription(`water your farm`);
-				// })
 			},
 			{
 				idHints: [
@@ -196,7 +439,10 @@ export class CoinCommand extends Subcommand {
 
 	public async chatInputHelp(interaction: ChatInputCommandInteraction) {
 		const subcommand = interaction.options.getString("command", false);
-		return interaction.reply(await this._buildHelpResponse(subcommand));
+		return interaction.reply({
+			content: await this._buildHelpResponse(subcommand),
+			flags: MessageFlags.Ephemeral,
+		});
 	}
 
 	public async messageHelp(message: Message, args: Args) {
@@ -205,25 +451,707 @@ export class CoinCommand extends Subcommand {
 	}
 
 	public chatInputTutorial(interaction: ChatInputCommandInteraction) {
-		return interaction.reply(TUTORIAL);
+		return interaction.reply({
+			content: TUTORIAL,
+			flags: MessageFlags.Ephemeral,
+		});
 	}
 
 	public messageTutorial(message: Message) {
 		return message.reply(TUTORIAL);
 	}
 
-	public async _buildHelpResponse(subcommand: string | null) {
+	public chatInputInventory(interaction: ChatInputCommandInteraction) {
+		return interaction.reply({
+			content: this._inventory(interaction.user.id),
+			flags: MessageFlags.Ephemeral,
+		});
+	}
+
+	public messageInventory(message: Message) {
+		return message.reply(this._inventory(message.author.id));
+	}
+
+	public _inventory(userId: string) {
+		const invRows = getInventory(userId);
+		const response = [`your inventory:`, `=============`];
+
+		invRows.forEach((row) => {
+			if (!row.berries && !row.seeds) return;
+			const berries = `${row.berries} ${row.berryId} berr${row.berries === 1 ? "y" : "ies"}`;
+			const seeds = `${row.seeds} ${row.berryId} seed${row.seeds === 1 ? "" : "s"}`;
+			response.push(`${berries} and ${seeds}`);
+		});
+
+		if (response.length === 2)
+			response.push(
+				`oh... you dont have anything :(`,
+				`use \`/farm seed\` to purchase some seeds and get started!`,
+			);
+
+		return response.join("\n");
+	}
+
+	public chatInputPlots(interaction: ChatInputCommandInteraction) {
+		return interaction.reply({
+			content: this._plots(interaction.user.id),
+			flags: MessageFlags.Ephemeral,
+		});
+	}
+
+	public messagePlots(message: Message) {
+		return message.reply(this._plots(message.author.id));
+	}
+
+	public _plots(userId: string) {
+		const invRows = getPlots(userId);
+		const growthMult = growthRate(userId);
+		const now = Date.now();
+		const response = [`your plots:`, `==================`];
+
+		invRows
+			.sort((a, b) => a.plotNum - b.plotNum)
+			.forEach((plot) => {
+				const wateredFor = +(plot.wateredUntil || 0) - now;
+
+				if (!plot.berry) {
+					let line = `plot ${plot.plotNum} (nothing) - `;
+
+					if (wateredFor <= 0) line += `not watered`;
+					else line += `watered for ${this._formatTime(wateredFor)}`;
+
+					response.push(line);
+				} else {
+					const timeGrown =
+						growthMult *
+						((plot.growthTime || 0) +
+							Math.max(
+								0,
+								Math.min(+(plot.wateredUntil || 0), now) -
+									Math.max(+(plot.plantedAt || 0), +(plot.wateredAt || 0)),
+							));
+					const untilGrown =
+						(BERRIES[plot.berry as BerryKey].growthTime - timeGrown) /
+						growthMult;
+
+					let line = `plot ${plot.plotNum} (${plot.berry})`;
+
+					if (untilGrown <= 0) line += ` - **ready for harvest**`;
+					else
+						line += ` - ${this._formatTime(untilGrown / growthMult)} until grown`;
+
+					if (wateredFor <= 0) line += `, needs to be watered!`;
+					else line += `; watered for ${this._formatTime(wateredFor)}`;
+
+					response.push(line);
+				}
+			});
+
+		response.push(
+			`==================`,
+			`next expansion costs **${EXPANSION_COST(invRows.length)}₿**`,
+		);
+
+		return response.join("\n");
+	}
+
+	public chatInputWater(interaction: ChatInputCommandInteraction) {
+		return interaction.reply({
+			content: this._water(interaction.user.id),
+			flags: MessageFlags.Ephemeral,
+		});
+	}
+
+	public messageWater(message: Message) {
+		return message.reply(this._water(message.author.id));
+	}
+
+	private _water(userId: string) {
+		const waterTime =
+			(2 + getUpgradeLevel(userId, FarmUpgradeKey.WATERING_CAN)) * 5;
+		waterPlots(userId);
+		return `your plots have been watered!\nthey will stay wet for ${waterTime} minutes`;
+	}
+
+	public chatInputSeed(interaction: ChatInputCommandInteraction) {
+		const type = (
+			interaction.options.getString("type", false) || ""
+		).toLowerCase();
+		const amount = interaction.options.getInteger("amount", false);
+
+		if (!type) {
+			return interaction.reply({
+				content: this._listSeed(interaction.user.id),
+				flags: MessageFlags.Ephemeral,
+			});
+		} else if (!validateBerry(type)) {
+			return interaction.reply({
+				content: `${type} is not a valid type of seed. omit type to see a list`,
+				flags: MessageFlags.Ephemeral,
+			});
+		} else {
+			const response = this._buySeed(
+				interaction.user.id,
+				type as BerryKey,
+				amount || 1,
+			);
+			return interaction.reply({
+				content: response,
+				flags: response[0] === "t" ? MessageFlags.Ephemeral : undefined,
+			});
+		}
+	}
+
+	public async messageSeed(message: Message, args: Args) {
+		const type = (await args.pickResult("string")).unwrapOr(undefined);
+		const amount = (
+			await args.pickResult("integer", {
+				minimum: 1,
+				maximum: Number.MAX_SAFE_INTEGER,
+			})
+		).unwrapOr(1);
+
+		if (!type) {
+			return message.reply(this._listSeed(message.author.id));
+		} else if (!validateBerry(type)) {
+			return message.reply(
+				`${type} is not a valid type of seed. omit type to see a list`,
+			);
+		} else {
+			return message.reply(
+				this._buySeed(message.author.id, type as BerryKey, amount),
+			);
+		}
+	}
+
+	private _listSeed(userId: string) {
+		const inventory = getInventory(userId);
+		const growthMult = growthRate(userId);
+		const response = [
+			`seeds available for purchase:`,
+			`===========================`,
+		];
+
+		Object.values(BerryKey).forEach((b) => {
+			const berry = BERRIES[b];
+			const row = inventory.find((r) => r.berryId === b)!;
+			const time = this._formatTime(Math.ceil(berry.growthTime / growthMult));
+
+			response.push(
+				`${berry.name} seed (you own ${row.seeds}) - costs **${berry.seedCost}₿**, grows in ${time}, 5 sell for **${berry.sellVal}₿**`,
+			);
+		});
+
+		return response.join("\n");
+	}
+
+	private _buySeed(userId: string, berry: BerryKey, amount: number = 1) {
+		const bought = buySeeds(userId, BERRIES[berry], amount);
+
+		if (bought === null) {
+			return `this would cost **${BERRIES[berry].seedCost * amount}₿**, you dont have enough!`;
+		} else {
+			const seeds = getInventory(userId).find(
+				(row) => row.berryId === berry,
+			)!.seeds;
+			return `you now have ${seeds} ${berry} seed${bought === 1 ? "s" : ""}, leaving you with **${bought}₿**!`;
+		}
+	}
+
+	public chatInputPlant(interaction: ChatInputCommandInteraction) {
+		const type = interaction.options.getString("type", true).toLowerCase();
+		const rawPlots = interaction.options.getString("plot", true);
+		const plots = [
+			...new Set(
+				rawPlots
+					.split(/[\s,]+/)
+					.filter(Boolean)
+					.map(Number),
+			),
+		];
+
+		if (plots.some((n) => !Number.isInteger(n) || n < 1)) {
+			return interaction.reply({
+				content:
+					"invalid plots! only input whole numbers separated by spaces or commas.",
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+
+		if (!validateBerry(type)) {
+			return interaction.reply({
+				content: `${type} is not a valid type of seed. use \`/farm seed\` to see a list`,
+				flags: MessageFlags.Ephemeral,
+			});
+		} else {
+			const response = this._plant(
+				interaction.user.id,
+				type as BerryKey,
+				plots,
+			);
+			return interaction.reply({
+				content: response.content,
+				flags: response.error ? MessageFlags.Ephemeral : undefined,
+			});
+		}
+	}
+
+	public async messagePlant(message: Message, args: Args) {
+		const type = (await args.pickResult("string")).unwrapOr("");
+		if (!type || !Number.isNaN(+type))
+			return message.reply(
+				`provide a berry type followed by the plots to plant them in (/plant binky 1 2 3)`,
+			);
+
+		const rawPlots = await args.repeatResult("integer", { minimum: 0 });
+		if (rawPlots.isErr())
+			return message.reply(
+				"invalid plots! after the berry type, only input whole numbers separated by spaces.",
+			);
+
+		const plots = [...new Set(rawPlots.unwrap())];
+		if (plots.some((p) => !Number.isInteger(p) || p < 1))
+			return message.reply(
+				"invalid plots! after the berry type, only input whole numbers separated by spaces.",
+			);
+
+		if (!validateBerry(type)) {
+			return message.reply(
+				`${type} is not a valid type of seed. use \`/farm seed\` to see a list`,
+			);
+		} else {
+			return message.reply(
+				this._plant(message.author.id, type as BerryKey, plots),
+			);
+		}
+	}
+
+	private _plant(userId: string, berry: BerryKey, plots: number[]) {
+		const currentPlots = getPlots(userId);
+
+		const notOwned = plots.filter((p) => p > currentPlots.length);
+		if (notOwned.length)
+			return {
+				content: `you dont have plot${notOwned.length !== 1 ? "s" : ""}: ${notOwned.join(", ")}; you only have ${currentPlots.length} plots!`,
+				error: true,
+			};
+
+		const occupied = currentPlots.filter(
+			(p) => p.berry && plots.includes(p.plotNum),
+		);
+		if (occupied.length)
+			return {
+				content: `you already have berries planted in plot${occupied.length !== 1 ? "s" : ""}: ${occupied.map((p) => p.plotNum).join(", ")}!`,
+				error: true,
+			};
+
+		const result = plantBerries(userId, plots, BERRIES[berry]);
+		if (result === null)
+			return {
+				content: `not enough ${berry} seeds!`,
+				error: true,
+			};
+
+		return {
+			content: `${berry} seed${plots.length !== 1 ? "s" : ""} planted in plot${plots.length !== 1 ? "s" : ""}: ${plots.join(", ")}!\nyou have ${result} ${berry} seed${result !== 1 ? "s" : ""} left over.`,
+			error: false,
+		};
+	}
+
+	public chatInputDig(interaction: ChatInputCommandInteraction) {
+		const rawPlots = interaction.options.getString("plot", true);
+		const plots = [
+			...new Set(
+				rawPlots
+					.split(/[\s,]+/)
+					.filter(Boolean)
+					.map(Number),
+			),
+		];
+
+		if (plots.some((n) => !Number.isInteger(n) || n < 1)) {
+			return interaction.reply({
+				content:
+					"invalid plots! only input whole numbers separated by spaces or commas.",
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+
+		return interaction.reply(this._dig(interaction.user.id, plots));
+	}
+
+	public async messageDig(message: Message, args: Args) {
+		const rawPlots = await args.repeatResult("integer", { minimum: 0 });
+		if (rawPlots.isErr())
+			return message.reply(
+				"invalid plots! only input whole numbers separated by spaces.",
+			);
+
+		const plots = [...new Set(rawPlots.unwrap())];
+		if (plots.some((p) => !Number.isInteger(p) || p < 1))
+			return message.reply(
+				"invalid plots! only input whole numbers separated by spaces.",
+			);
+
+		return message.reply(this._dig(message.author.id, plots));
+	}
+
+	private _dig(userId: string, plots: number[]) {
+		const currentPlots = getPlots(userId);
+
+		const notOwned = plots.filter((p) => p > currentPlots.length);
+		if (notOwned.length)
+			return {
+				content: `you dont have plot${notOwned.length !== 1 ? "s" : ""}: ${notOwned.join(", ")}; you only have ${currentPlots.length} plots!`,
+				error: true,
+			};
+
+		digBerries(userId, plots);
+		return `dug up plots!`;
+	}
+
+	public chatInputHarvest(interaction: ChatInputCommandInteraction) {
+		const replant = (
+			interaction.options.getString("replant", false) || ""
+		).toLowerCase();
+
+		const response = this._harvest(interaction.user.id, replant === "replant");
+		return interaction.reply({
+			content: response.content,
+			flags: response.error ? MessageFlags.Ephemeral : undefined,
+		});
+	}
+
+	public async messageHarvest(message: Message, args: Args) {
+		const replant = (await args.pickResult("string"))
+			.unwrapOr("")
+			.toLowerCase();
+
+		return message.reply(
+			this._harvest(message.author.id, replant === "replant"),
+		);
+	}
+
+	private _harvest(userId: string, replant: boolean) {
+		const result = harvestBerries(userId, replant);
+
+		if (result === null) {
+			return {
+				content: `not enough seeds to replant!`,
+				error: true,
+			};
+		} else if (!result.length) {
+			return {
+				content: `nothing ready to harvest!`,
+				error: true,
+			};
+		} else {
+			const response = [`bountiful harvest!`];
+			result.forEach((r) => {
+				if (r.row) {
+					response.push(
+						`+${r.amount} ${r.row.berryId} berr${r.amount === 1 ? "y" : "ies"} from ${r.plants} ${r.row.berryId} bush${r.plants === 1 ? "" : "es"}`,
+					);
+				}
+			});
+
+			return {
+				content: response.join("\n"),
+				error: false,
+			};
+		}
+	}
+
+	public chatInputMill(interaction: ChatInputCommandInteraction) {
+		const type = interaction.options.getString("type", true).toLowerCase();
+		const amount = interaction.options.getInteger("amount", false) ?? 1;
+
+		if (!validateBerry(type)) {
+			return interaction.reply({
+				content: `${type} is not a valid type of berry. use \`/farm inventory\` to see what you have`,
+				flags: MessageFlags.Ephemeral,
+			});
+		} else if (amount < 1 || amount % 1) {
+			return interaction.reply({
+				content: `enter a whole number amount after the berry type`,
+				flags: MessageFlags.Ephemeral,
+			});
+		} else {
+			const response = this._mill(
+				interaction.user.id,
+				type as BerryKey,
+				amount || 1,
+			);
+			return interaction.reply({
+				content: response,
+				flags: response[0] === "n" ? MessageFlags.Ephemeral : undefined,
+			});
+		}
+	}
+
+	public async messageMill(message: Message, args: Args) {
+		const type = (await args.pickResult("string")).unwrapOr(undefined);
+		const amount = (await args.pickResult("integer")).unwrapOr(0);
+
+		if (!type) {
+			return message.reply(this._listSeed(message.author.id));
+		} else if (!validateBerry(type)) {
+			return message.reply(
+				`${type} is not a valid type of berry. use \`/farm inventory\` to see what you have`,
+			);
+		} else if (amount < 1 || amount % 1) {
+			return message.reply(`enter a whole number amount after the berry type`);
+		} else {
+			return message.reply(
+				this._mill(message.author.id, type as BerryKey, amount),
+			);
+		}
+	}
+
+	private _mill(userId: string, berry: BerryKey, amount: number = 1) {
+		const milled = millBerries(userId, BERRIES[berry], amount);
+
+		if (milled === null) {
+			return `not enough ${berry} berries!`;
+		} else {
+			return `you got ${milled.result} ${berry} seed${milled.result === 1 ? "" : "s"}, you now have ${milled.row!.seeds}!`;
+		}
+	}
+
+	public async chatInputExpand(interaction: ChatInputCommandInteraction) {
+		const buy = (
+			interaction.options.getString("buy", false) || ""
+		).toLowerCase();
+
+		const response = await this._expand(interaction.user.id, buy === "buy");
+		return interaction.reply({
+			content: response.content,
+			flags: response.error ? MessageFlags.Ephemeral : undefined,
+		});
+	}
+
+	public async messageExpand(message: Message, args: Args) {
+		const buy = (await args.pickResult("string")).unwrapOr("").toLowerCase();
+
+		return message.reply(await this._expand(message.author.id, buy === "buy"));
+	}
+
+	private async _expand(userId: string, buy: boolean) {
+		const balance = await getBalance(userId);
+		const currentPlots = getPlots(userId);
+		const cost = EXPANSION_COST(currentPlots.length);
+
+		if (buy === false) {
+			const response = [
+				`you currently have ${currentPlots.length} plots, next expansion will cost **${cost}₿**`,
+			];
+
+			if (balance >= cost)
+				response.push(
+					`expanding will leave you with **${balance - cost}₿**. use */farm expand buy* to confirm.`,
+				);
+			else
+				response.push(
+					`you will need ${cost - balance} more ₿inkycoin to expand.`,
+				);
+
+			return {
+				content: response.join("\n"),
+				error: true,
+			};
+		} else {
+			const result = buyPlot(userId);
+
+			if (result === null) {
+				return {
+					content: `expansion costs **${cost}₿**, you only have **${balance}₿**!`,
+					error: true,
+				};
+			}
+
+			return {
+				content: `expansion purchased! you now have ${currentPlots.length + 1} plots, and have **${balance - cost}₿** left over.`,
+				error: false,
+			};
+		}
+	}
+
+	public chatInputSell(interaction: ChatInputCommandInteraction) {
+		const type = (
+			interaction.options.getString("type", true) || ""
+		).toLowerCase();
+		const amount = interaction.options.getInteger("amount", true);
+
+		if (!validateBerry(type)) {
+			return interaction.reply({
+				content: `${type} is not a valid type of berry. use \`/farm berry\` to see what you have`,
+				flags: MessageFlags.Ephemeral,
+			});
+		} else if (amount < 1 || amount % 1) {
+			return interaction.reply({
+				content: `enter a whole number amount after the berry type`,
+				flags: MessageFlags.Ephemeral,
+			});
+		} else if (amount % 5) {
+			return interaction.reply({
+				content: `sorry, i only buy berries in multiples of fiiiive`,
+				flags: MessageFlags.Ephemeral,
+			});
+		} else {
+			const response = this._sell(
+				interaction.user.id,
+				type as BerryKey,
+				amount,
+			);
+			return interaction.reply({
+				content: response,
+				flags: response[0] === "n" ? MessageFlags.Ephemeral : undefined,
+			});
+		}
+	}
+
+	public async messageSell(message: Message, args: Args) {
+		const type = (await args.pickResult("string")).unwrapOr(undefined);
+		const amount = (await args.pickResult("integer")).unwrapOr(0);
+
+		if (!type || !amount) {
+			return message.reply(
+				`enter a type of berry, followed by the amount to sell`,
+			);
+		} else if (!validateBerry(type)) {
+			return message.reply(
+				`${type} is not a valid type of berry. use \`/farm inventory\` to see what you have`,
+			);
+		} else if (amount < 1 || amount % 1) {
+			return message.reply(`only whole number amounts please`);
+		} else if (amount % 5) {
+			return message.reply(`sorry, i only buy berries in multiples of fiiiive`);
+		} else {
+			return message.reply(
+				this._sell(message.author.id, type as BerryKey, amount),
+			);
+		}
+	}
+
+	private _sell(userId: string, berry: BerryKey, amount: number = 1) {
+		const sold = sellBerries(userId, BERRIES[berry], amount);
+
+		if (sold === null) {
+			return `not enough ${berry} berries!`;
+		} else {
+			return `you sold ${amount} ${berry} berr${amount === 1 ? "y" : "ies"} for **${sold.worth}₿**!\nyou now have **${sold.balance}₿**.`;
+		}
+	}
+
+	public chatInputUpgrade(interaction: ChatInputCommandInteraction) {
+		const id = (interaction.options.getString("id", false) || "").toLowerCase();
+		const matched = this._matchUpgradeName(id) || "";
+		const buy = interaction.options.getString("buy", false) || "";
+
+		if (!id) {
+			return interaction.reply({
+				content: this._listUpgrades(interaction.user.id),
+				flags: MessageFlags.Ephemeral,
+			});
+		} else if (!matched) {
+			return interaction.reply({
+				content: `invalid upgrade id. use: ${Object.values(FarmUpgradeKey)
+					.map((s) => "`" + s + "`")
+					.join(", ")}`,
+				flags: MessageFlags.Ephemeral,
+			});
+		} else {
+			const result = this._buyUpgrade(
+				interaction.user.id,
+				matched,
+				buy === "buy",
+			);
+			return interaction.reply({
+				content: result,
+				flags: result.startsWith("you bought")
+					? undefined
+					: MessageFlags.Ephemeral,
+			});
+		}
+	}
+
+	public async messageUpgrade(message: Message, args: Args) {
+		const id = (await args.pickResult("string")).unwrapOr("").toLowerCase();
+		const buy = (await args.pickResult("string")).unwrapOr("").toLowerCase();
+		const matched = this._matchUpgradeName(id);
+
+		if (!id) {
+			return message.reply(this._listUpgrades(message.author.id));
+		} else if (!matched) {
+			return message.reply(
+				`invalid upgrade id. use: ${Object.values(FarmUpgradeKey)
+					.map((s) => "`" + s + "`")
+					.join(", ")}`,
+			);
+		} else {
+			return message.reply(
+				this._buyUpgrade(message.author.id, matched, buy === "buy"),
+			);
+		}
+	}
+
+	private _listUpgrades(userId: string) {
+		const upgrades = getUpgrades(userId);
+		const response = [`available upgrades:`, `==================`];
+
+		upgrades.forEach((u) => {
+			const upgrade = FARM_UPGRADES[u.upgradeId as FarmUpgradeKey];
+			const cost = upgrade.cost(u.level);
+			response.push(
+				`${this._formatUpgradeId(u.upgradeId)} (level ${u.level}${upgrade.maxlevel ? "/" + upgrade.maxlevel.toString() : ""}) - costs ${cost} ${upgrade.berry} berr${cost === 1 ? "y" : "ies"}`,
+			);
+			response.push(`*${upgrade.description(u.level)}*`, `==================`);
+		});
+
+		return response.join("\n");
+	}
+
+	private _buyUpgrade(userId: string, upgrade: FarmUpgradeKey, buy: boolean) {
+		const upg = FARM_UPGRADES[upgrade];
+		const level = getUpgradeLevel(userId, upgrade);
+		const cost = upg.cost(level);
+		const berries = getInventory(userId).find(
+			(row) => row.berryId === upg.berry,
+		)!.berries;
+
+		if (cost > berries)
+			return `this upgrade costs ${cost} ${upg.berry} berr${cost === 1 ? "y" : "ies"}, you only have ${berries}!`;
+
+		if (!buy)
+			return [
+				`${this._formatUpgradeId(upgrade)} (level ${level}${upg.maxlevel ? "/" + upg.maxlevel.toString() : ""}) - ${upg.description(level)}`,
+				`this upgrade will cost ${cost} ${upg.berry} berr${cost === 1 ? "y" : "ies"}, you have ${berries}.`,
+				`use \`/farm upgrade ${upgrade} buy\` to confirm purchase.`,
+			].join("\n");
+
+		const remaining = buyUpgrade(userId, upgrade);
+		if (!remaining)
+			return `not enough ${upg.berry} berries to purchase this upgrade.`;
+
+		return [
+			`you bought ${this._formatUpgradeId(upgrade)}, its now at level ${level + 1}!`,
+			`you have ${remaining} remaining ${upg.berry} berr${remaining === 1 ? "y" : "ies"}.`,
+		].join("\n");
+	}
+
+	// HELPERS
+	private async _buildHelpResponse(subcommand: string | null) {
 		if (!subcommand) {
 			return [
 				`**welcome to the binky farm**`,
 				`grow berries, expand, and earn vast fortunes!\n`,
 				`subcommands (farm help [subcommand] to learn more):`,
 				`tutorial - tells you how to get started!`, // done and done
-				`inventory - list your current possessions`, // done
-				`plots - gives the state of each of your plots`, // done
-				`seed (type) (amount) - buy seeds with ₿`, // done
-				`plant [type] [plot] (plots...) - plant seeds`, // done
-				`water - water your plots`, // done
+				`inventory - list your current possessions`, // done and done
+				`plots - gives the state of each of your plots`, // done and done
+				`seed (type) (amount) - buy seeds with ₿`, // done and done
+				`plant [type] [plot] (plots...) - plant seeds`, // done and done
+				`water - water your plots`, // done and done
 				`harvest (replant) - harvest your available berries`, // done
 				`dig [plot] (plots...) - dig up plant`, // done
 				`mill [type] (amount) - turn a berry into seed(s)`, // done
@@ -352,5 +1280,51 @@ export class CoinCommand extends Subcommand {
 		}
 
 		return `unrecognized command!\nrun just **/farm help** for a list of commands`;
+	}
+
+	private _formatTime(timeInMs: number) {
+		const SECOND = 1e3;
+		const MINUTE = SECOND * 60;
+		const HOUR = MINUTE * 60;
+		const DAY = HOUR * 24;
+
+		let time = Math.floor(timeInMs - (timeInMs % SECOND));
+		const seconds = (time / SECOND) % 60;
+		time -= seconds * SECOND;
+		const minutes = (time / MINUTE) % 60;
+		time -= minutes * SECOND * MINUTE;
+		const hours = (time / HOUR) % 24;
+		time -= hours * SECOND * MINUTE * HOUR;
+		const days = time / DAY;
+
+		const _s = `${seconds}s`;
+		const _m = `${minutes}m`;
+		const _h = `${hours}h`;
+		const _d = `${days}d`;
+
+		if (timeInMs < SECOND) return `less than a second`;
+		if (timeInMs < MINUTE) return _s;
+		if (timeInMs < HOUR) {
+			if (seconds) return `${_m}, ${_s}`;
+			return _m;
+		}
+		if (timeInMs < DAY) {
+			if (minutes) return `${_h}, ${_m}`;
+			return _h;
+		}
+		if (hours) return `${_d}, ${_h}`;
+		return _d;
+	}
+
+	private _matchUpgradeName(upgradeName: string) {
+		return Object.values(FarmUpgradeKey).find(
+			(s) =>
+				s.replaceAll(/[ -_]/g, "").toLocaleLowerCase() ===
+				upgradeName.replaceAll(/[ -_]/g, "").toLocaleLowerCase(),
+		);
+	}
+
+	private _formatUpgradeId(upgradeId: string) {
+		return `**${upgradeId.replaceAll("_", " ")}**`;
 	}
 }

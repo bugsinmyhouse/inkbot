@@ -1,0 +1,448 @@
+{
+	"version": "7",
+	"dialect": "sqlite",
+	"id": "f7559810-7b72-4765-9754-6bfd4e89803b",
+	"prevIds": ["59afeffb-3ca9-414a-bbc5-d3d70678a87e"],
+	"ddl": [
+		{
+			"name": "coin_wallets",
+			"entityType": "tables"
+		},
+		{
+			"name": "farm_berries",
+			"entityType": "tables"
+		},
+		{
+			"name": "farm_plots",
+			"entityType": "tables"
+		},
+		{
+			"name": "farm_upgrades",
+			"entityType": "tables"
+		},
+		{
+			"name": "guild_settings",
+			"entityType": "tables"
+		},
+		{
+			"name": "reaction_roles",
+			"entityType": "tables"
+		},
+		{
+			"name": "starboard_blacklist",
+			"entityType": "tables"
+		},
+		{
+			"name": "starboard_emojis",
+			"entityType": "tables"
+		},
+		{
+			"name": "starboard_messages",
+			"entityType": "tables"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "userId",
+			"entityType": "columns",
+			"table": "coin_wallets"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "balance",
+			"entityType": "columns",
+			"table": "coin_wallets"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "lastDaily",
+			"entityType": "columns",
+			"table": "coin_wallets"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "userId",
+			"entityType": "columns",
+			"table": "farm_berries"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "berryId",
+			"entityType": "columns",
+			"table": "farm_berries"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "berries",
+			"entityType": "columns",
+			"table": "farm_berries"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "seeds",
+			"entityType": "columns",
+			"table": "farm_berries"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "userId",
+			"entityType": "columns",
+			"table": "farm_plots"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "plotNum",
+			"entityType": "columns",
+			"table": "farm_plots"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "berry",
+			"entityType": "columns",
+			"table": "farm_plots"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "plantedAt",
+			"entityType": "columns",
+			"table": "farm_plots"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "wateredAt",
+			"entityType": "columns",
+			"table": "farm_plots"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "wateredUntil",
+			"entityType": "columns",
+			"table": "farm_plots"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "growthTime",
+			"entityType": "columns",
+			"table": "farm_plots"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "userId",
+			"entityType": "columns",
+			"table": "farm_upgrades"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "upgradeId",
+			"entityType": "columns",
+			"table": "farm_upgrades"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "level",
+			"entityType": "columns",
+			"table": "farm_upgrades"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "guildId",
+			"entityType": "columns",
+			"table": "guild_settings"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "prefix",
+			"entityType": "columns",
+			"table": "guild_settings"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "starboardChannelId",
+			"entityType": "columns",
+			"table": "guild_settings"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "starboardEnabled",
+			"entityType": "columns",
+			"table": "guild_settings"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "guildId",
+			"entityType": "columns",
+			"table": "reaction_roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "channelId",
+			"entityType": "columns",
+			"table": "reaction_roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "messageId",
+			"entityType": "columns",
+			"table": "reaction_roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "emoji",
+			"entityType": "columns",
+			"table": "reaction_roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "roleId",
+			"entityType": "columns",
+			"table": "reaction_roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "guildId",
+			"entityType": "columns",
+			"table": "starboard_blacklist"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "channelId",
+			"entityType": "columns",
+			"table": "starboard_blacklist"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "guildId",
+			"entityType": "columns",
+			"table": "starboard_emojis"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "emoji",
+			"entityType": "columns",
+			"table": "starboard_emojis"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "threshold",
+			"entityType": "columns",
+			"table": "starboard_emojis"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "messageId",
+			"entityType": "columns",
+			"table": "starboard_messages"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "emoji",
+			"entityType": "columns",
+			"table": "starboard_messages"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "starboardMessageId",
+			"entityType": "columns",
+			"table": "starboard_messages"
+		},
+		{
+			"columns": ["userId", "berryId"],
+			"nameExplicit": false,
+			"name": "farm_berries_pk",
+			"entityType": "pks",
+			"table": "farm_berries"
+		},
+		{
+			"columns": ["userId", "plotNum"],
+			"nameExplicit": false,
+			"name": "farm_plots_pk",
+			"entityType": "pks",
+			"table": "farm_plots"
+		},
+		{
+			"columns": ["userId", "upgradeId"],
+			"nameExplicit": false,
+			"name": "farm_upgrades_pk",
+			"entityType": "pks",
+			"table": "farm_upgrades"
+		},
+		{
+			"columns": ["messageId", "emoji"],
+			"nameExplicit": false,
+			"name": "reaction_roles_pk",
+			"entityType": "pks",
+			"table": "reaction_roles"
+		},
+		{
+			"columns": ["guildId", "channelId"],
+			"nameExplicit": false,
+			"name": "starboard_blacklist_pk",
+			"entityType": "pks",
+			"table": "starboard_blacklist"
+		},
+		{
+			"columns": ["guildId", "emoji"],
+			"nameExplicit": false,
+			"name": "starboard_emojis_pk",
+			"entityType": "pks",
+			"table": "starboard_emojis"
+		},
+		{
+			"columns": ["messageId", "emoji"],
+			"nameExplicit": false,
+			"name": "starboard_messages_pk",
+			"entityType": "pks",
+			"table": "starboard_messages"
+		},
+		{
+			"columns": ["userId"],
+			"nameExplicit": false,
+			"name": "coin_wallets_pk",
+			"table": "coin_wallets",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["guildId"],
+			"nameExplicit": false,
+			"name": "guild_settings_pk",
+			"table": "guild_settings",
+			"entityType": "pks"
+		}
+	],
+	"renames": []
+}
