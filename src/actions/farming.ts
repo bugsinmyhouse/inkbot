@@ -108,7 +108,7 @@ const _initBerries = (userId: string) => {
 	return plots;
 };
 
-export const getInventory = (userId: string) => {
+const _getInventory = (userId: string) => {
 	const inventory = db
 		.select()
 		.from(farmBerries)
@@ -120,8 +120,17 @@ export const getInventory = (userId: string) => {
 	} else return inventory;
 };
 
+export const getInventory = (userId: string) => {
+	console.log("updated inv rows from assistant:");
+	console.log(_handleAssistants(userId));
+	return _getInventory(userId);
+};
+
 const _addSeeds = (userId: string, berry: BerryKey, amount: number) => {
-	return db
+	const assistants = getUpgradeLevel(userId, FarmUpgradeKey.GUBBY_ASSISTANTS);
+	if (assistants) _handleAssistants(userId);
+
+	const seeds = db
 		.insert(farmBerries)
 		.values({ userId: userId, berryId: berry, berries: 0, seeds: amount })
 		.onConflictDoUpdate({
@@ -130,6 +139,10 @@ const _addSeeds = (userId: string, berry: BerryKey, amount: number) => {
 		})
 		.returning()
 		.all();
+	if (!assistants) return seeds;
+
+	_handleAssistants(userId, berry);
+	return _getInventory(userId).filter((row) => row.berryId === berry);
 };
 
 const _removeSeeds = (userId: string, berry: BerryKey, amount: number) => {
@@ -218,41 +231,48 @@ export const plantBerries = (
 	return db.transaction(() => _plantBerries(userId, plots, berry));
 };
 
-export const harvestBerries = (userId: string, replant: boolean) => {
+const _getHarvestablePlants = (userId: string) => {
 	const now = Date.now();
 	const growthFactor = growthRate(userId);
+
+	return getPlots(userId).flatMap((plot) => {
+		const berry = BERRIES[plot.berry as BerryKey];
+		if (!berry || !plot.plantedAt) return [];
+		const live = Math.max(
+			0,
+			Math.min(+(plot.wateredUntil ?? 0), now) -
+				Math.max(+plot.plantedAt, +(plot.wateredAt ?? 0)),
+		);
+		const grown = ((plot.growthTime ?? 0) + live) * growthFactor;
+		return grown >= berry.growthTime ? [{ plot, grown }] : [];
+	});
+};
+
+export const harvestBerries = (userId: string, replant: boolean) => {
+	const harvestable = _getHarvestablePlants(userId);
+	if (!harvestable.length) return [];
+	console.log(harvestable);
+
 	const harvestMult =
 		1 + getUpgradeLevel(userId, FarmUpgradeKey.FERTILIZER) * 0.25;
-
-	const harvestable = getPlots(userId).filter((p) => {
-		const berry = BERRIES[p.berry as BerryKey];
-		if (!berry || !p.plantedAt) return false;
-		const currentGrowth = Math.max(
-			0,
-			Math.min(+(p.wateredUntil || 0), now) -
-				Math.max(+p.plantedAt, +(p.wateredAt || 0)),
-		);
-		return (
-			((p.growthTime || 0) + currentGrowth) * growthFactor > berry.growthTime
-		);
-	});
-
-	if (!harvestable.length) return [];
 
 	const ofEach = Object.values(BerryKey)
 		.map((b) => {
 			return {
 				berry: b,
-				plots: harvestable.filter((p) => p.berry === b).map((p) => p.plotNum),
+				plots: harvestable
+					.filter((p) => p.plot.berry === b)
+					.map((p) => p.plot.plotNum),
 			};
 		})
 		.filter((berryAndPlots) => berryAndPlots.plots.length);
+	console.log(ofEach);
 
 	try {
 		return db.transaction((tx) => {
 			digBerries(
 				userId,
-				harvestable.map((p) => p.plotNum),
+				harvestable.map((p) => p.plot.plotNum),
 			);
 
 			if (replant) {
@@ -302,6 +322,81 @@ export const harvestBerries = (userId: string, replant: boolean) => {
 		if (e instanceof TransactionRollbackError) return null;
 		throw e;
 	}
+};
+
+const _handleAssistants = (userId: string, addingSeeds?: BerryKey) => {
+	const assistants = getUpgradeLevel(userId, FarmUpgradeKey.GUBBY_ASSISTANTS);
+	if (!assistants) return [];
+
+	const harvestMult =
+		1 + getUpgradeLevel(userId, FarmUpgradeKey.FERTILIZER) * 0.25;
+	const inv = _getInventory(userId);
+
+	const harvestable = _getHarvestablePlants(userId)
+		.filter((p) => p.plot.plotNum <= assistants)
+		.sort((a, b) => a.plot.plotNum - b.plot.plotNum)
+		.flatMap((p) => {
+			if (!p.plot.berry) return [];
+			const berry = p.plot.berry as BerryKey;
+			const invrow = inv.find((r) => r.berryId === p.plot.berry);
+			if (!invrow) return [];
+
+			const seeds = invrow.seeds;
+			let seedsUsed = 0;
+			let berriesToAdd = 0;
+
+			while (p.grown > BERRIES[berry].growthTime && seedsUsed < seeds) {
+				seedsUsed += 1;
+				berriesToAdd +=
+					Math.random() < harvestMult % 1
+						? Math.ceil(harvestMult)
+						: Math.floor(harvestMult);
+				p.grown =
+					berry === addingSeeds ? 0 : p.grown - BERRIES[berry].growthTime;
+			}
+
+			if (!seedsUsed) return [];
+
+			invrow.seeds -= seedsUsed;
+			invrow.berries += berriesToAdd;
+
+			return [p];
+		});
+	if (!harvestable.length) return [];
+
+	const now = Date.now();
+	const growthFactor = growthRate(userId);
+
+	db.insert(farmPlots)
+		.values(
+			harvestable.map((p) =>
+				Object.assign(p.plot, {
+					plantedAt: new Date(now),
+					growthTime: Math.ceil(p.grown / growthFactor),
+				}),
+			),
+		)
+		.onConflictDoUpdate({
+			target: [farmPlots.userId, farmPlots.plotNum],
+			set: {
+				plantedAt: sql`excluded.plantedAt`,
+				growthTime: sql`excluded.growthTime`,
+			},
+		})
+		.run();
+
+	return db
+		.insert(farmBerries)
+		.values(inv)
+		.onConflictDoUpdate({
+			target: [farmBerries.userId, farmBerries.berryId],
+			set: {
+				berries: sql`excluded.berries`,
+				seeds: sql`excluded.seeds`,
+			},
+		})
+		.returning()
+		.all();
 };
 
 export const digBerries = (userId: string, plotNum: number | number[]) => {

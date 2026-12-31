@@ -5,7 +5,11 @@ import type {
 } from "@sapphire/framework";
 import { Subcommand } from "@sapphire/plugin-subcommands";
 import {
+	ActionRowBuilder,
+	ButtonBuilder,
+	ButtonStyle,
 	type ChatInputCommandInteraction,
+	EmbedBuilder,
 	InteractionContextType,
 	type Message,
 	MessageFlags,
@@ -72,6 +76,7 @@ export enum FarmUpgradeKey {
 	FERTILIZER = "fertilizer",
 	BETTER_MILLS = "better_mills",
 	MORE_MULCH = "more_mulch",
+	GUBBY_ASSISTANTS = "gubby_assistants",
 }
 
 export class FarmUpgrade {
@@ -125,6 +130,36 @@ export const FARM_UPGRADES: Record<FarmUpgradeKey, FarmUpgrade> = {
 		(level) => Math.floor(1.6 ** level * 3 + 0.6),
 		BerryKey.GOOGIS,
 	),
+	[FarmUpgradeKey.GUBBY_ASSISTANTS]: new FarmUpgrade(
+		FarmUpgradeKey.GUBBY_ASSISTANTS,
+		() =>
+			`gubby assistants will harvest and replant for you while you have seeds! (one plot per assistant)`,
+		(level) =>
+			((n: number) => {
+				let a = 1;
+				let b = 2;
+
+				while (n--) {
+					b = a + b;
+					a = b - a;
+					b = a + b;
+					a = b - a;
+				}
+
+				return b;
+			})(level),
+		BerryKey.SNUDGE,
+	),
+};
+
+const ORDERED_UPGRADES = () => {
+	return [
+		FarmUpgradeKey.WATERING_CAN,
+		FarmUpgradeKey.FERTILIZER,
+		FarmUpgradeKey.MORE_MULCH,
+		FarmUpgradeKey.BETTER_MILLS,
+		FarmUpgradeKey.GUBBY_ASSISTANTS,
+	].map((u) => FARM_UPGRADES[u]);
 };
 
 const TUTORIAL = [
@@ -139,6 +174,95 @@ const TUTORIAL = [
 	`your first priority should be buying upgrades, as milling and selling wont be worth it without them`,
 	`you can expand your farm and get more plots for berries with ₿`,
 ].join(`\n`);
+
+// EXTRACTED LOGIC FOR BUTTON INTERACTIONS
+export const _water = (userId: string) => {
+	const waterTime =
+		(2 + getUpgradeLevel(userId, FarmUpgradeKey.WATERING_CAN)) * 5;
+	waterPlots(userId);
+	return `your plots have been watered!\nthey will stay wet for ${waterTime} minutes`;
+};
+
+export const _harvest = (userId: string, replant: boolean) => {
+	const result = harvestBerries(userId, replant);
+
+	if (result === null) {
+		return {
+			content: `not enough seeds to replant!`,
+			error: true,
+		};
+	} else if (!result.length) {
+		return {
+			content: `nothing ready to harvest!`,
+			error: true,
+		};
+	} else {
+		const response = [`bountiful harvest!`];
+		result.forEach((r) => {
+			if (r.row) {
+				response.push(
+					`+${r.amount} ${r.row.berryId} berr${r.amount === 1 ? "y" : "ies"} from ${r.plants} ${r.row.berryId} bush${r.plants === 1 ? "" : "es"}`,
+				);
+			}
+		});
+
+		return {
+			content: response.join("\n"),
+			error: false,
+		};
+	}
+};
+
+export const _expand = async (userId: string) => {
+	const balance = await getBalance(userId);
+	const currentPlots = getPlots(userId);
+	const cost = EXPANSION_COST(currentPlots.length);
+	const result = buyPlot(userId);
+
+	if (result === null) {
+		return {
+			content: `expansion costs **${cost}₿**, you only have **${balance}₿**!`,
+			error: true,
+		};
+	}
+
+	return {
+		content: `expansion purchased! you now have ${currentPlots.length + 1} plots, and have **${balance - cost}₿** left over.`,
+		error: false,
+	};
+};
+
+export const _buyUpgrade = (
+	userId: string,
+	upgrade: FarmUpgradeKey,
+	buy: boolean = true,
+) => {
+	const upg = FARM_UPGRADES[upgrade];
+	const level = getUpgradeLevel(userId, upgrade);
+	const cost = upg.cost(level);
+	const berries = getInventory(userId).find(
+		(row) => row.berryId === upg.berry,
+	)!.berries;
+
+	if (cost > berries)
+		return `this upgrade costs ${cost} ${upg.berry} berr${cost === 1 ? "y" : "ies"}, you only have ${berries}!`;
+
+	if (!buy)
+		return [
+			`**${upgrade.replaceAll("_", " ")}** (level ${level}${upg.maxlevel ? `/${upg.maxlevel}` : ``}) - ${upg.description(level)}`,
+			`this upgrade will cost ${cost} ${upg.berry} berr${cost === 1 ? "y" : "ies"}, you have ${berries}.`,
+			`use \`/farm upgrade ${upgrade} buy\` to confirm purchase.`,
+		].join("\n");
+
+	const remaining = buyUpgrade(userId, upgrade);
+	if (remaining === null)
+		return `not enough ${upg.berry} berries to purchase this upgrade.`;
+
+	return [
+		`you bought **${upgrade.replaceAll("_", " ")}**, its now at level ${level + 1}!`,
+		`you have ${remaining} remaining ${upg.berry} berr${remaining === 1 ? "y" : "ies"}.`,
+	].join("\n");
+};
 
 export class FarmCommand extends Subcommand {
 	public constructor(
@@ -360,18 +484,7 @@ export class FarmCommand extends Subcommand {
 					.addSubcommand((command) => {
 						return command
 							.setName("expand")
-							.setDescription("expand your farm!")
-							.addStringOption((option) => {
-								return option
-									.setName("buy")
-									.setDescription("confirm you want to buy")
-									.setChoices(
-										["buy", "just looking 👀"].map((b) => {
-											return { name: b, value: b };
-										}),
-									)
-									.setRequired(false);
-							});
+							.setDescription("expand your farm!");
 					})
 					.addSubcommand((command) => {
 						return command
@@ -408,17 +521,6 @@ export class FarmCommand extends Subcommand {
 									.setDescription("id of the upgrade")
 									.setChoices(
 										...Object.values(FarmUpgradeKey).map((b) => {
-											return { name: b, value: b };
-										}),
-									)
-									.setRequired(false);
-							})
-							.addStringOption((option) => {
-								return option
-									.setName("buy")
-									.setDescription("confirm you want to buy")
-									.setChoices(
-										["buy", "just looking 👀"].map((b) => {
 											return { name: b, value: b };
 										}),
 									)
@@ -463,8 +565,7 @@ export class FarmCommand extends Subcommand {
 
 	public chatInputInventory(interaction: ChatInputCommandInteraction) {
 		return interaction.reply({
-			content: this._inventory(interaction.user.id),
-			flags: MessageFlags.Ephemeral,
+			embeds: [this._inventoryEmbed(interaction.user.id)],
 		});
 	}
 
@@ -492,10 +593,36 @@ export class FarmCommand extends Subcommand {
 		return response.join("\n");
 	}
 
+	public _inventoryEmbed(userId: string) {
+		const invRows = getInventory(userId);
+		const embed = new EmbedBuilder().setTitle("your inventory:");
+
+		invRows.forEach((row) => {
+			if (!row.berries && !row.seeds) return;
+			const berries = `${row.berries} berr${row.berries === 1 ? "y" : "ies"}`;
+			const seeds = `${row.seeds} seed${row.seeds === 1 ? "" : "s"}`;
+			embed.addFields({
+				name: ``,
+				value: `${row.berryId}: ${berries} and ${seeds}`,
+			});
+		});
+
+		if (invRows.every((row) => !row.berries && !row.seeds)) {
+			embed.addFields({ name: ``, value: `oh... you dont have anything :(` });
+			embed.addFields({
+				name: ``,
+				value: `use \`/farm seed\` to purchase some seeds and get started!`,
+			});
+		}
+
+		return embed;
+	}
+
 	public chatInputPlots(interaction: ChatInputCommandInteraction) {
+		const response = this._plotsEmbed(interaction.user.id);
 		return interaction.reply({
-			content: this._plots(interaction.user.id),
-			flags: MessageFlags.Ephemeral,
+			embeds: [response.embed],
+			components: [response.row],
 		});
 	}
 
@@ -504,6 +631,7 @@ export class FarmCommand extends Subcommand {
 	}
 
 	public _plots(userId: string) {
+		getInventory(userId); // for assistants
 		const invRows = getPlots(userId);
 		const growthMult = growthRate(userId);
 		const now = Date.now();
@@ -515,11 +643,10 @@ export class FarmCommand extends Subcommand {
 				const wateredFor = +(plot.wateredUntil || 0) - now;
 
 				if (!plot.berry) {
-					let line = `plot ${plot.plotNum} (nothing) - `;
-
-					if (wateredFor <= 0) line += `not watered`;
-					else line += `watered for ${this._formatTime(wateredFor)}`;
-
+					const line =
+						`plot ${plot.plotNum} (nothing) - ` + (wateredFor <= 0)
+							? `not watered`
+							: `watered for ${this._formatTime(wateredFor)}`;
 					response.push(line);
 				} else {
 					const timeGrown =
@@ -536,12 +663,14 @@ export class FarmCommand extends Subcommand {
 
 					let line = `plot ${plot.plotNum} (${plot.berry})`;
 
-					if (untilGrown <= 0) line += ` - **ready for harvest**`;
-					else
-						line += ` - ${this._formatTime(untilGrown / growthMult)} until grown`;
-
-					if (wateredFor <= 0) line += `, needs to be watered!`;
-					else line += `; watered for ${this._formatTime(wateredFor)}`;
+					line +=
+						untilGrown <= 0
+							? ` - **ready for harvest**`
+							: ` - ${this._formatTime(untilGrown / growthMult)} until grown`;
+					line +=
+						wateredFor <= 0
+							? `; needs to be watered!`
+							: `; watered for ${this._formatTime(wateredFor)}`;
 
 					response.push(line);
 				}
@@ -555,22 +684,86 @@ export class FarmCommand extends Subcommand {
 		return response.join("\n");
 	}
 
+	public _plotsEmbed(userId: string) {
+		getInventory(userId); // for assistants
+		const invRows = getPlots(userId);
+		const growthMult = growthRate(userId);
+		const now = Date.now();
+
+		const embed = new EmbedBuilder().setTitle("your plots:");
+
+		invRows
+			.sort((a, b) => a.plotNum - b.plotNum)
+			.forEach((plot) => {
+				const field = {
+					name: `plot ${plot.plotNum} (${plot.berry ?? "nothing"})`,
+					value: ``,
+				};
+				const wateredFor = +(plot.wateredUntil || 0) - now;
+
+				if (!plot.berry) {
+					field.value =
+						wateredFor <= 0
+							? `not watered`
+							: `watered for ${this._formatTime(wateredFor)}`;
+				} else {
+					const timeGrown =
+						growthMult *
+						((plot.growthTime || 0) +
+							Math.max(
+								0,
+								Math.min(+(plot.wateredUntil || 0), now) -
+									Math.max(+(plot.plantedAt || 0), +(plot.wateredAt || 0)),
+							));
+					const untilGrown =
+						(BERRIES[plot.berry as BerryKey].growthTime - timeGrown) /
+						growthMult;
+
+					field.value =
+						untilGrown <= 0
+							? ` - **ready for harvest**`
+							: ` - ${this._formatTime(untilGrown / growthMult)} until grown`;
+					field.value +=
+						wateredFor <= 0
+							? `; needs to be watered!`
+							: `; watered for ${this._formatTime(wateredFor)}`;
+				}
+
+				embed.addFields(field);
+			});
+
+		embed.addFields({
+			name: `next expansion costs ${EXPANSION_COST(invRows.length)}₿`,
+			value: "",
+		});
+
+		const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+			new ButtonBuilder()
+				.setCustomId(`farm-water&${userId}`)
+				.setLabel("water")
+				.setStyle(ButtonStyle.Primary),
+			new ButtonBuilder()
+				.setCustomId(`farm-harvest&${userId}`)
+				.setLabel("harvest")
+				.setStyle(ButtonStyle.Secondary),
+			new ButtonBuilder()
+				.setCustomId(`farm-harvest-replant&${userId}`)
+				.setLabel("harvest + replant")
+				.setStyle(ButtonStyle.Secondary),
+		);
+
+		return { embed, row };
+	}
+
 	public chatInputWater(interaction: ChatInputCommandInteraction) {
 		return interaction.reply({
-			content: this._water(interaction.user.id),
+			content: _water(interaction.user.id),
 			flags: MessageFlags.Ephemeral,
 		});
 	}
 
 	public messageWater(message: Message) {
-		return message.reply(this._water(message.author.id));
-	}
-
-	private _water(userId: string) {
-		const waterTime =
-			(2 + getUpgradeLevel(userId, FarmUpgradeKey.WATERING_CAN)) * 5;
-		waterPlots(userId);
-		return `your plots have been watered!\nthey will stay wet for ${waterTime} minutes`;
+		return message.reply(_water(message.author.id));
 	}
 
 	public chatInputSeed(interaction: ChatInputCommandInteraction) {
@@ -815,7 +1008,7 @@ export class FarmCommand extends Subcommand {
 			interaction.options.getString("replant", false) || ""
 		).toLowerCase();
 
-		const response = this._harvest(interaction.user.id, replant === "replant");
+		const response = _harvest(interaction.user.id, replant === "replant");
 		return interaction.reply({
 			content: response.content,
 			flags: response.error ? MessageFlags.Ephemeral : undefined,
@@ -827,39 +1020,7 @@ export class FarmCommand extends Subcommand {
 			.unwrapOr("")
 			.toLowerCase();
 
-		return message.reply(
-			this._harvest(message.author.id, replant === "replant"),
-		);
-	}
-
-	private _harvest(userId: string, replant: boolean) {
-		const result = harvestBerries(userId, replant);
-
-		if (result === null) {
-			return {
-				content: `not enough seeds to replant!`,
-				error: true,
-			};
-		} else if (!result.length) {
-			return {
-				content: `nothing ready to harvest!`,
-				error: true,
-			};
-		} else {
-			const response = [`bountiful harvest!`];
-			result.forEach((r) => {
-				if (r.row) {
-					response.push(
-						`+${r.amount} ${r.row.berryId} berr${r.amount === 1 ? "y" : "ies"} from ${r.plants} ${r.row.berryId} bush${r.plants === 1 ? "" : "es"}`,
-					);
-				}
-			});
-
-			return {
-				content: response.join("\n"),
-				error: false,
-			};
-		}
+		return message.reply(_harvest(message.author.id, replant === "replant"));
 	}
 
 	public chatInputMill(interaction: ChatInputCommandInteraction) {
@@ -919,14 +1080,11 @@ export class FarmCommand extends Subcommand {
 	}
 
 	public async chatInputExpand(interaction: ChatInputCommandInteraction) {
-		const buy = (
-			interaction.options.getString("buy", false) || ""
-		).toLowerCase();
+		const response = await this._expandEmbed(interaction.user.id);
 
-		const response = await this._expand(interaction.user.id, buy === "buy");
 		return interaction.reply({
-			content: response.content,
-			flags: response.error ? MessageFlags.Ephemeral : undefined,
+			embeds: [response.embed],
+			components: response.row ? [response.row] : undefined,
 		});
 	}
 
@@ -937,11 +1095,11 @@ export class FarmCommand extends Subcommand {
 	}
 
 	private async _expand(userId: string, buy: boolean) {
-		const balance = await getBalance(userId);
-		const currentPlots = getPlots(userId);
-		const cost = EXPANSION_COST(currentPlots.length);
-
 		if (buy === false) {
+			const balance = await getBalance(userId);
+			const currentPlots = getPlots(userId);
+			const cost = EXPANSION_COST(currentPlots.length);
+
 			const response = [
 				`you currently have ${currentPlots.length} plots, next expansion will cost **${cost}₿**`,
 			];
@@ -960,20 +1118,44 @@ export class FarmCommand extends Subcommand {
 				error: true,
 			};
 		} else {
-			const result = buyPlot(userId);
-
-			if (result === null) {
-				return {
-					content: `expansion costs **${cost}₿**, you only have **${balance}₿**!`,
-					error: true,
-				};
-			}
-
-			return {
-				content: `expansion purchased! you now have ${currentPlots.length + 1} plots, and have **${balance - cost}₿** left over.`,
-				error: false,
-			};
+			return _expand(userId);
 		}
+	}
+
+	private async _expandEmbed(userId: string) {
+		const balance = await getBalance(userId);
+		const currentPlots = getPlots(userId);
+		const cost = EXPANSION_COST(currentPlots.length);
+		const affordable = balance >= cost;
+
+		const embed = new EmbedBuilder().setTitle(
+			`expansion ${currentPlots.length - 2}`,
+		);
+		embed.addFields({
+			name: ``,
+			value: `you currently have ${currentPlots.length} plots, this expansion will cost **${cost}₿**`,
+		});
+
+		if (affordable) {
+			embed.addFields({
+				name: ``,
+				value: `expanding will leave you with **${balance - cost}₿**. press the buy button to confirm.`,
+			});
+		} else {
+			embed.addFields({
+				name: ``,
+				value: `you will need ${cost - balance} more ₿inkycoin to expand.`,
+			});
+		}
+
+		const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+			new ButtonBuilder()
+				.setCustomId(`farm-expand-buy&${userId}`)
+				.setLabel(`buy`)
+				.setStyle(ButtonStyle.Primary),
+		);
+
+		return affordable ? { embed, row } : { embed };
 	}
 
 	public chatInputSell(interaction: ChatInputCommandInteraction) {
@@ -1046,31 +1228,23 @@ export class FarmCommand extends Subcommand {
 	public chatInputUpgrade(interaction: ChatInputCommandInteraction) {
 		const id = (interaction.options.getString("id", false) || "").toLowerCase();
 		const matched = this._matchUpgradeName(id) || "";
-		const buy = interaction.options.getString("buy", false) || "";
 
 		if (!id) {
 			return interaction.reply({
-				content: this._listUpgrades(interaction.user.id),
-				flags: MessageFlags.Ephemeral,
+				embeds: [this._upgradeListEmbed(interaction.user.id)],
 			});
 		} else if (!matched) {
 			return interaction.reply({
 				content: `invalid upgrade id. use: ${Object.values(FarmUpgradeKey)
-					.map((s) => "`" + s + "`")
+					.map((s) => `\`${s}\``)
 					.join(", ")}`,
 				flags: MessageFlags.Ephemeral,
 			});
 		} else {
-			const result = this._buyUpgrade(
-				interaction.user.id,
-				matched,
-				buy === "buy",
-			);
+			const response = this._upgradeDetailEmbed(interaction.user.id, matched);
 			return interaction.reply({
-				content: result,
-				flags: result.startsWith("you bought")
-					? undefined
-					: MessageFlags.Ephemeral,
+				embeds: [response.embed],
+				components: response.row ? [response.row] : undefined,
 			});
 		}
 	}
@@ -1085,7 +1259,7 @@ export class FarmCommand extends Subcommand {
 		} else if (!matched) {
 			return message.reply(
 				`invalid upgrade id. use: ${Object.values(FarmUpgradeKey)
-					.map((s) => "`" + s + "`")
+					.map((s) => `\`${s}\``)
 					.join(", ")}`,
 			);
 		} else {
@@ -1099,11 +1273,14 @@ export class FarmCommand extends Subcommand {
 		const upgrades = getUpgrades(userId);
 		const response = [`available upgrades:`, `==================`];
 
-		upgrades.forEach((u) => {
-			const upgrade = FARM_UPGRADES[u.upgradeId as FarmUpgradeKey];
+		ORDERED_UPGRADES().forEach((upgrade) => {
+			const u = upgrades.find((row) => row.upgradeId === upgrade.name) ?? {
+				level: 0,
+			};
 			const cost = upgrade.cost(u.level);
+
 			response.push(
-				`${this._formatUpgradeId(u.upgradeId)} (level ${u.level}${upgrade.maxlevel ? "/" + upgrade.maxlevel.toString() : ""}) - costs ${cost} ${upgrade.berry} berr${cost === 1 ? "y" : "ies"}`,
+				`${this._formatUpgradeId(upgrade.name)} (level ${u.level}${upgrade.maxlevel ? `/${upgrade.maxlevel}` : ""}) - costs ${cost} ${upgrade.berry} berr${cost === 1 ? "y" : "ies"}`,
 			);
 			response.push(`*${upgrade.description(u.level)}*`, `==================`);
 		});
@@ -1111,7 +1288,58 @@ export class FarmCommand extends Subcommand {
 		return response.join("\n");
 	}
 
-	private _buyUpgrade(userId: string, upgrade: FarmUpgradeKey, buy: boolean) {
+	private _upgradeListEmbed(userId: string) {
+		const upgrades = getUpgrades(userId);
+		const embed = new EmbedBuilder().setTitle("available upgrades:");
+
+		ORDERED_UPGRADES().forEach((upgrade) => {
+			const u = upgrades.find((row) => row.upgradeId === upgrade.name) ?? {
+				level: 0,
+			};
+			const cost = upgrade.cost(u.level);
+
+			embed.addFields({
+				name: `${this._formatUpgradeId(upgrade.name)} (level ${u.level}${upgrade.maxlevel ? `/${upgrade.maxlevel}` : ""}) - costs ${cost} ${upgrade.berry} berr${cost === 1 ? "y" : "ies"}`,
+				value: `${upgrade.description(u.level)}`,
+			});
+		});
+
+		return embed;
+	}
+
+	private _upgradeDetailEmbed(userId: string, upgrade: FarmUpgradeKey) {
+		const upg = FARM_UPGRADES[upgrade];
+		const level = getUpgradeLevel(userId, upgrade);
+		const cost = upg.cost(level);
+		const berries = getInventory(userId).find(
+			(row) => row.berryId === upg.berry,
+		)!.berries;
+
+		const embed = new EmbedBuilder().setTitle(this._formatUpgradeId(upgrade));
+		embed.addFields({
+			name: `level ${level}${upg.maxlevel ? `/${upg.maxlevel}` : ""} - ${upg.description(level)}`,
+			value: `this upgrade will cost ${cost} ${upg.berry} berr${cost === 1 ? "y" : "ies"}, you have ${berries}.`,
+		});
+
+		const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+			new ButtonBuilder()
+				.setCustomId(`farm-upgrade-buy&${userId}&${upgrade}`)
+				.setLabel(`buy`)
+				.setStyle(ButtonStyle.Primary),
+		);
+
+		if (berries >= cost) {
+			return { embed, row };
+		} else {
+			return { embed };
+		}
+	}
+
+	private _buyUpgrade(
+		userId: string,
+		upgrade: FarmUpgradeKey,
+		buy: boolean = true,
+	) {
 		const upg = FARM_UPGRADES[upgrade];
 		const level = getUpgradeLevel(userId, upgrade);
 		const cost = upg.cost(level);
@@ -1124,13 +1352,13 @@ export class FarmCommand extends Subcommand {
 
 		if (!buy)
 			return [
-				`${this._formatUpgradeId(upgrade)} (level ${level}${upg.maxlevel ? "/" + upg.maxlevel.toString() : ""}) - ${upg.description(level)}`,
+				`${this._formatUpgradeId(upgrade)} (level ${level}${upg.maxlevel ? `/${upg.maxlevel}` : ""}) - ${upg.description(level)}`,
 				`this upgrade will cost ${cost} ${upg.berry} berr${cost === 1 ? "y" : "ies"}, you have ${berries}.`,
 				`use \`/farm upgrade ${upgrade} buy\` to confirm purchase.`,
 			].join("\n");
 
 		const remaining = buyUpgrade(userId, upgrade);
-		if (!remaining)
+		if (remaining === null)
 			return `not enough ${upg.berry} berries to purchase this upgrade.`;
 
 		return [
