@@ -1,0 +1,20 @@
+# production: ./docker/prod.sh deploy (other commands: ./docker/prod.sh logs, backup, restore <file>, or any compose args)
+# docker/.env.prod sets TOKEN (see .env.prod.example)
+name: inkbot-prod
+
+services:
+  bot:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    # bun ignores the stop signal as pid 1, so every restart would hang for 10 seconds
+    init: true
+    environment:
+      DB_FILE: /data/db.sqlite
+      TOKEN: ${TOKEN:?set TOKEN}
+    volumes:
+      - data:/data
+
+volumes:
+  data:
