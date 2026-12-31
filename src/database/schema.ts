@@ -58,3 +58,38 @@ export const coinWallets = sqliteTable("coin_wallets", {
 	balance: integer().notNull().default(0),
 	lastDaily: integer({ mode: "timestamp" }),
 });
+
+export const farmPlots = sqliteTable(
+	"farm_plots",
+	{
+		userId: text().notNull(),
+		plotNum: integer().notNull(),
+		berry: text(),
+		plantedAt: integer({ mode: "timestamp_ms" }),
+		wateredAt: integer({ mode: "timestamp_ms" }),
+		wateredUntil: integer({ mode: "timestamp_ms" }),
+		growthTime: integer(),
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.plotNum] })],
+);
+
+export const farmBerries = sqliteTable(
+	"farm_berries",
+	{
+		userId: text().notNull(),
+		berryId: text().notNull(),
+		berries: integer().notNull().default(0),
+		seeds: integer().notNull().default(0),
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.berryId] })],
+);
+
+export const farmUpgrades = sqliteTable(
+	"farm_upgrades",
+	{
+		userId: text().notNull(),
+		upgradeId: text().notNull(),
+		level: integer().notNull().default(0),
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.upgradeId] })],
+);
