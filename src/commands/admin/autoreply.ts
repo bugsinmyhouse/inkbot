@@ -279,8 +279,14 @@ export class AutoReplyCommand extends Subcommand {
 			});
 		}
 
-		const cooldown = interaction.options.getNumber("cooldown") ?? undefined;
-		const chance = interaction.options.getNumber("chance") ?? undefined;
+		const cooldown = Math.max(
+			0,
+			interaction.options.getNumber("cooldown", false) ?? 0,
+		);
+		const chance = Math.max(
+			0,
+			Math.min(100, interaction.options.getNumber("chance", false) ?? 100),
+		);
 
 		await setAutoReply(interaction.guildId, keyword, reply, cooldown, chance);
 

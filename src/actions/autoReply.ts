@@ -18,14 +18,12 @@ export const listAutoReplies = (guildId: string) => {
 	});
 };
 
-// a new auto-reply gets the default cooldown and chance if they're undefined,
-// an existing one keeps its own
 export const setAutoReply = (
 	guildId: string,
 	keyword: string,
 	reply: string,
-	cooldown?: number,
-	chance?: number,
+	cooldown: number,
+	chance: number,
 ) => {
 	return db
 		.insert(autoReplies)
