@@ -149,7 +149,10 @@ const updateStarboard = async (
 	const message = reaction.message.partial
 		? await reaction.message.fetch()
 		: reaction.message;
-	const count = message.reactions.resolve(key)?.count ?? 0;
+	const messageReaction = message.reactions.resolve(key);
+	const totalCount = messageReaction?.count ?? 0;
+	// the bot's own auto-reactions and reaction roles shouldn't count as votes
+	const count = messageReaction?.me ? totalCount - 1 : totalCount;
 
 	const channel = await guild.channels
 		.fetch(settings.starboardChannelId)
