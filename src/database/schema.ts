@@ -53,6 +53,35 @@ export const reactionRoles = sqliteTable(
 	(t) => [primaryKey({ columns: [t.messageId, t.emoji] })],
 );
 
+export const autoReactions = sqliteTable(
+	"auto_reactions",
+	{
+		guildId: text().notNull(),
+		keyword: text().notNull(),
+		emoji: text().notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.guildId, t.keyword, t.emoji] })],
+);
+
+export const autoReplies = sqliteTable(
+	"auto_replies",
+	{
+		guildId: text().notNull(),
+		keyword: text().notNull(),
+		reply: text().notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.guildId, t.keyword] })],
+);
+
+export const autoReplyBlacklist = sqliteTable(
+	"auto_reply_blacklist",
+	{
+		guildId: text().notNull(),
+		channelId: text().notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.guildId, t.channelId] })],
+);
+
 export const coinWallets = sqliteTable("coin_wallets", {
 	userId: text().primaryKey(),
 	balance: integer().notNull().default(0),
