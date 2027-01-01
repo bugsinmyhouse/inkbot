@@ -8,6 +8,7 @@ import {
 	autoReplies,
 	autoReplyBlacklist,
 } from "~database/schema";
+import { downloadImage, extractImageLinks } from "~utils/imageLinks";
 import { findKeywordMatches } from "~utils/keywords";
 
 export const listAutoReplies = (guildId: string) => {
@@ -163,6 +164,21 @@ const filterValid = (auto: {
 	return cooldownValid && chanceValid;
 };
 
+const replyWithImages = async (message: Message<true>, reply: string) => {
+	const { text, imageLinks } = extractImageLinks(reply);
+	if (!imageLinks.length) return message.reply(reply);
+
+	try {
+		const files = await Promise.all(imageLinks.map(downloadImage));
+
+		return await message.reply({ content: text, files });
+	} catch (error) {
+		container.logger.error("auto-reply image upload failed", error);
+
+		return message.reply(reply);
+	}
+};
+
 const sendAutoReply = async (message: Message<true>) => {
 	const autoReplies = (await listAutoReplies(message.guildId)).filter(
 		filterValid,
@@ -175,7 +191,7 @@ const sendAutoReply = async (message: Message<true>) => {
 	if (!longestMatch) return;
 
 	triggerAutoReply(longestMatch.guildId, longestMatch.keyword);
-	await message.reply(longestMatch.reply);
+	await replyWithImages(message, longestMatch.reply);
 };
 
 const sendAutoReactions = async (message: Message<true>) => {
