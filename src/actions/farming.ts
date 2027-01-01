@@ -49,7 +49,7 @@ export const getPlots = (userId: string) => {
 const _addPlot = (userId: string, ownedPlots: number) => {
 	const plots = db
 		.insert(farmPlots)
-		.values({ userId: userId, plotNum: ownedPlots })
+		.values({ userId: userId, plotNum: ownedPlots + 1 })
 		.onConflictDoNothing()
 		.returning()
 		.all();
