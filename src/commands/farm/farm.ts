@@ -184,6 +184,7 @@ export const _water = (userId: string) => {
 };
 
 export const _harvest = (userId: string, replant: boolean) => {
+	getInventory(userId); // process assistants first
 	const result = harvestBerries(userId, replant);
 
 	if (result === null) {
