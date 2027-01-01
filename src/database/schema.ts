@@ -59,6 +59,9 @@ export const autoReactions = sqliteTable(
 		guildId: text().notNull(),
 		keyword: text().notNull(),
 		emoji: text().notNull(),
+		cooldown: integer().default(0).notNull(),
+		chance: integer().default(100).notNull(),
+		latest: integer({ mode: "timestamp_ms" }),
 	},
 	(t) => [primaryKey({ columns: [t.guildId, t.keyword, t.emoji] })],
 );
@@ -69,6 +72,9 @@ export const autoReplies = sqliteTable(
 		guildId: text().notNull(),
 		keyword: text().notNull(),
 		reply: text().notNull(),
+		cooldown: integer().default(0).notNull(),
+		chance: integer().default(100).notNull(),
+		latest: integer({ mode: "timestamp_ms" }),
 	},
 	(t) => [primaryKey({ columns: [t.guildId, t.keyword] })],
 );
