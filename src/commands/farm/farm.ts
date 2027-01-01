@@ -369,6 +369,9 @@ export class FarmCommand extends Subcommand {
 							});
 					})
 					.addSubcommand((command) => {
+						return command.setName("tutorial").setDescription(`learn 2 farm!`);
+					})
+					.addSubcommand((command) => {
 						return command
 							.setName("water")
 							.setDescription(`water your farm plots`);
