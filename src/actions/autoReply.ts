@@ -30,7 +30,7 @@ export const setAutoReply = (
 		.values({ guildId, keyword, reply, cooldown, chance })
 		.onConflictDoUpdate({
 			target: [autoReplies.guildId, autoReplies.keyword],
-			set: { reply },
+			set: { reply, cooldown, chance },
 		});
 };
 
