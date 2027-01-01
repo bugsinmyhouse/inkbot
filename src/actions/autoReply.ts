@@ -21,14 +21,27 @@ export const setAutoReply = (
 	guildId: string,
 	keyword: string,
 	reply: string,
+	cooldown: number,
+	chance: number,
 ) => {
 	return db
 		.insert(autoReplies)
-		.values({ guildId, keyword, reply })
+		.values({ guildId, keyword, reply, cooldown, chance })
 		.onConflictDoUpdate({
 			target: [autoReplies.guildId, autoReplies.keyword],
 			set: { reply },
 		});
+};
+
+export const triggerAutoReply = (guildId: string, keyword: string) => {
+	return db
+		.update(autoReplies)
+		.set({ latest: new Date() })
+		.where(
+			and(eq(autoReplies.guildId, guildId), eq(autoReplies.keyword, keyword)),
+		)
+		.returning()
+		.all();
 };
 
 export const removeAutoReply = (guildId: string, keyword: string) => {
@@ -51,12 +64,33 @@ export const addAutoReaction = (
 	guildId: string,
 	keyword: string,
 	emoji: string,
+	cooldown: number,
+	chance: number,
 ) => {
 	return db
 		.insert(autoReactions)
-		.values({ guildId, keyword, emoji })
+		.values({ guildId, keyword, emoji, cooldown, chance })
 		.onConflictDoNothing()
 		.returning();
+};
+
+export const triggerAutoReaction = (
+	guildId: string,
+	keyword: string,
+	emoji: string,
+) => {
+	return db
+		.update(autoReactions)
+		.set({ latest: new Date() })
+		.where(
+			and(
+				eq(autoReactions.guildId, guildId),
+				eq(autoReactions.keyword, keyword),
+				eq(autoReactions.emoji, emoji),
+			),
+		)
+		.returning()
+		.all();
 };
 
 // removes all of the keyword's reactions if there's no emoji
@@ -117,8 +151,22 @@ const isAutoReplyBlacklisted = async ({ channel }: Message<true>) => {
 	);
 };
 
+const filterValid = (auto: {
+	latest: Date | null;
+	cooldown: number;
+	chance: number;
+}) => {
+	const cooldownValid =
+		Date.now() - +(auto.latest ?? 0) >= auto.cooldown * 1e3 * 60;
+	const chanceValid = Math.random() * 100 <= auto.chance;
+
+	return cooldownValid && chanceValid;
+};
+
 const sendAutoReply = async (message: Message<true>) => {
-	const autoReplies = await listAutoReplies(message.guildId);
+	const autoReplies = (await listAutoReplies(message.guildId)).filter(
+		filterValid,
+	);
 	const matches = findKeywordMatches(message.content, autoReplies);
 
 	const [longestMatch] = matches.toSorted(
@@ -126,16 +174,20 @@ const sendAutoReply = async (message: Message<true>) => {
 	);
 	if (!longestMatch) return;
 
+	triggerAutoReply(longestMatch.guildId, longestMatch.keyword);
 	await message.reply(longestMatch.reply);
 };
 
 const sendAutoReactions = async (message: Message<true>) => {
-	const autoReactions = await listAutoReactions(message.guildId);
+	const autoReactions = (await listAutoReactions(message.guildId)).filter(
+		filterValid,
+	);
 	const matches = findKeywordMatches(message.content, autoReactions);
 
-	for (const { emoji } of matches) {
+	for (const match of matches) {
+		triggerAutoReaction(match.guildId, match.keyword, match.emoji);
 		await message
-			.react(emoji)
+			.react(match.emoji)
 			.catch((error) => container.logger.error("auto-react failed", error));
 	}
 };

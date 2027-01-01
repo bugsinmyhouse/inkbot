@@ -94,6 +94,25 @@ export class AutoReplyCommand extends Subcommand {
 									.setDescription("message to reply with")
 									.setMaxLength(MAX_REPLY_LENGTH)
 									.setRequired(true);
+							})
+							.addNumberOption((option) => {
+								return option
+									.setName("cooldown")
+									.setDescription(
+										"minimum time (in minutes) between triggers (0 by default)",
+									)
+									.setMinValue(0)
+									.setRequired(false);
+							})
+							.addNumberOption((option) => {
+								return option
+									.setName("chance")
+									.setDescription(
+										"percent change of triggering (100 by default)",
+									)
+									.setMinValue(0)
+									.setMaxValue(100)
+									.setRequired(false);
 							});
 					})
 					.addSubcommand((command) => {
@@ -133,6 +152,25 @@ export class AutoReplyCommand extends Subcommand {
 											.setName("emoji")
 											.setDescription("emoji to react with")
 											.setRequired(true);
+									})
+									.addNumberOption((option) => {
+										return option
+											.setName("cooldown")
+											.setDescription(
+												"minimum time (in minutes) between triggers (0 by default)",
+											)
+											.setMinValue(0)
+											.setRequired(false);
+									})
+									.addNumberOption((option) => {
+										return option
+											.setName("chance")
+											.setDescription(
+												"percent change of triggering (100 by default)",
+											)
+											.setMinValue(0)
+											.setMaxValue(100)
+											.setRequired(false);
 									});
 							})
 							.addSubcommand((command) => {
@@ -241,7 +279,16 @@ export class AutoReplyCommand extends Subcommand {
 			});
 		}
 
-		await setAutoReply(interaction.guildId, keyword, reply);
+		const cooldown = Math.max(
+			0,
+			interaction.options.getNumber("cooldown", false) ?? 0,
+		);
+		const chance = Math.max(
+			0,
+			Math.min(100, interaction.options.getNumber("chance", false) ?? 100),
+		);
+
+		await setAutoReply(interaction.guildId, keyword, reply, cooldown, chance);
 
 		return interaction.reply({
 			content: `added auto-reply to \`${keyword}\``,
@@ -320,7 +367,22 @@ export class AutoReplyCommand extends Subcommand {
 			});
 		}
 
-		const added = await addAutoReaction(interaction.guildId, keyword, emoji);
+		const cooldown = Math.max(
+			0,
+			interaction.options.getNumber("cooldown", false) ?? 0,
+		);
+		const chance = Math.max(
+			0,
+			Math.min(100, interaction.options.getNumber("chance", false) ?? 100),
+		);
+
+		const added = await addAutoReaction(
+			interaction.guildId,
+			keyword,
+			emoji,
+			cooldown,
+			chance,
+		);
 
 		return interaction.reply({
 			content: added.length
