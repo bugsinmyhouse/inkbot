@@ -14,12 +14,17 @@ import {
 import {
 	addAutoReaction,
 	blacklistAutoReplyChannel,
+	clearRoleLimits,
+	getRoleLimitsByKeyword,
+	isKeywordInUse,
 	listAutoReactions,
 	listAutoReplies,
 	listAutoReplyBlacklist,
+	type RoleLimits,
 	removeAutoReactions,
 	removeAutoReply,
 	setAutoReply,
+	setRoleLimits,
 	unblacklistAutoReplyChannel,
 } from "~actions/autoReply";
 import { formatEmojiKey, toEmojiKey } from "~utils/emoji";
@@ -27,8 +32,51 @@ import { MAX_KEYWORD_LENGTH, normalizeText } from "~utils/keywords";
 import { replyPaginatedList } from "~utils/pagination";
 
 const MAX_REPLY_LENGTH = 2000;
-// keeps a full page of the list under discord's embed description limit
 const MAX_LISTED_REPLY_LENGTH = 80;
+const MAX_ROLES_LENGTH = 500;
+const ROLE_MENTION = /<@&\d+>/g;
+
+// returns null if there's anything other than role mentions
+const parseRoleMentions = (input: string) => {
+	const otherText = input.replace(ROLE_MENTION, "").trim();
+	if (otherText) return null;
+
+	const roleIds = input.match(/\d+/g) ?? [];
+	return [...new Set(roleIds)];
+};
+
+// returns null if either option has anything other than role mentions
+const getRoleLimits = ({
+	options,
+}: Subcommand.ChatInputCommandInteraction): RoleLimits | null => {
+	const whitelistRoleIds = parseRoleMentions(
+		options.getString("whitelist") ?? "",
+	);
+	const blacklistRoleIds = parseRoleMentions(
+		options.getString("blacklist") ?? "",
+	);
+	if (!whitelistRoleIds || !blacklistRoleIds) return null;
+
+	return { whitelistRoleIds, blacklistRoleIds };
+};
+
+const formatRoleMentions = (roleIds: string[]) => {
+	return roleIds.map((roleId) => `<@&${roleId}>`).join(" ");
+};
+
+const formatRoleLimits = (roleLimits: RoleLimits | undefined) => {
+	if (!roleLimits) return "";
+
+	const { whitelistRoleIds, blacklistRoleIds } = roleLimits;
+	const limits: string[] = [];
+	if (whitelistRoleIds.length) {
+		limits.push(`only for ${formatRoleMentions(whitelistRoleIds)}`);
+	}
+	if (blacklistRoleIds.length) {
+		limits.push(`not for ${formatRoleMentions(blacklistRoleIds)}`);
+	}
+	return ` (${limits.join(", ")})`;
+};
 
 export class AutoReplyCommand extends Subcommand {
 	public constructor(
@@ -43,6 +91,7 @@ export class AutoReplyCommand extends Subcommand {
 				{ name: "add", chatInputRun: "chatInputAdd" },
 				{ name: "remove", chatInputRun: "chatInputRemove" },
 				{ name: "list", chatInputRun: "chatInputList" },
+				{ name: "roles", chatInputRun: "chatInputRoles" },
 				{
 					name: "reaction",
 					type: "group",
@@ -131,6 +180,36 @@ export class AutoReplyCommand extends Subcommand {
 						return command
 							.setName("list")
 							.setDescription("lists keywords and their replies");
+					})
+					.addSubcommand((command) => {
+						return command
+							.setName("roles")
+							.setDescription(
+								"sets which roles a keyword works for, replacing any it already has",
+							)
+							.addStringOption((option) => {
+								return option
+									.setName("keyword")
+									.setDescription("keyword to set the roles of")
+									.setMaxLength(MAX_KEYWORD_LENGTH)
+									.setRequired(true);
+							})
+							.addStringOption((option) => {
+								return option
+									.setName("whitelist")
+									.setDescription(
+										"mention the roles that should be whitelisted (everyone by default)",
+									)
+									.setMaxLength(MAX_ROLES_LENGTH);
+							})
+							.addStringOption((option) => {
+								return option
+									.setName("blacklist")
+									.setDescription(
+										"mention the roles that should be blacklisted (none by default)",
+									)
+									.setMaxLength(MAX_ROLES_LENGTH);
+							});
 					})
 					.addSubcommandGroup((group) => {
 						return group
@@ -327,12 +406,55 @@ export class AutoReplyCommand extends Subcommand {
 			});
 		}
 
+		const roleLimits = await getRoleLimitsByKeyword(interaction.guildId);
 		const lines = autoReplies.map(
 			({ keyword, reply }) =>
-				`\`${keyword}\` — ${cutText(reply, MAX_LISTED_REPLY_LENGTH)}`,
+				`\`${keyword}\` — ${cutText(reply, MAX_LISTED_REPLY_LENGTH)}${formatRoleLimits(roleLimits.get(keyword))}`,
 		);
 
 		return replyPaginatedList(interaction, "auto-replies", lines);
+	}
+
+	public async chatInputRoles(
+		interaction: Subcommand.ChatInputCommandInteraction,
+	) {
+		if (!interaction.inGuild()) return;
+
+		const keyword = normalizeText(
+			interaction.options.getString("keyword", true),
+		);
+		if (!(await isKeywordInUse(interaction.guildId, keyword))) {
+			return interaction.reply({
+				content: `\`${keyword}\` doesn't have an auto-reply or auto-reaction`,
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+
+		const roleLimits = getRoleLimits(interaction);
+		if (!roleLimits) {
+			return interaction.reply({
+				content:
+					"whitelist and blacklist can only contain role mentions, like `@role1 @role2`",
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+
+		const { whitelistRoleIds, blacklistRoleIds } = roleLimits;
+		if (!whitelistRoleIds.length && !blacklistRoleIds.length) {
+			await clearRoleLimits(interaction.guildId, keyword);
+
+			return interaction.reply({
+				content: `\`${keyword}\` works for everyone`,
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+
+		await setRoleLimits(interaction.guildId, keyword, roleLimits);
+
+		return interaction.reply({
+			content: `set \`${keyword}\`'s roles${formatRoleLimits(roleLimits)}`,
+			flags: MessageFlags.Ephemeral,
+		});
 	}
 
 	public async chatInputReactionAdd(
@@ -442,8 +564,10 @@ export class AutoReplyCommand extends Subcommand {
 			});
 		}
 
+		const roleLimits = await getRoleLimitsByKeyword(interaction.guildId);
 		const lines = autoReactions.map(
-			({ keyword, emoji }) => `\`${keyword}\` — ${formatEmojiKey(emoji)}`,
+			({ keyword, emoji }) =>
+				`\`${keyword}\` — ${formatEmojiKey(emoji)}${formatRoleLimits(roleLimits.get(keyword))}`,
 		);
 
 		return replyPaginatedList(interaction, "auto-reactions", lines);

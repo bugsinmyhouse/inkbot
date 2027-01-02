@@ -1,5 +1,4 @@
 import { PaginatedMessage } from "@sapphire/discord.js-utilities";
-import { chunk } from "@sapphire/utilities";
 import {
 	type APIEmbed,
 	ButtonStyle,
@@ -8,6 +7,29 @@ import {
 	type Message,
 	MessageFlags,
 } from "discord.js";
+
+const MAX_PAGE_LINES = 20;
+// discord's embed description limit
+const MAX_PAGE_LENGTH = 4096;
+
+const splitIntoPages = (lines: string[]) => {
+	const pages: string[] = [];
+	let pageLines: string[] = [];
+
+	for (const line of lines) {
+		const isPageFull =
+			pageLines.length === MAX_PAGE_LINES ||
+			[...pageLines, line].join("\n").length > MAX_PAGE_LENGTH;
+		if (isPageFull) {
+			pages.push(pageLines.join("\n"));
+			pageLines = [];
+		}
+		pageLines.push(line);
+	}
+	pages.push(pageLines.join("\n"));
+
+	return pages;
+};
 
 export const replyPaginatedList = async (
 	target: ChatInputCommandInteraction | Message,
@@ -22,9 +44,9 @@ export const replyPaginatedList = async (
 			? target.reply({ ...options, flags })
 			: target.reply(options);
 
-	const pages = chunk(lines, 20);
+	const pages = splitIntoPages(lines);
 	if (pages.length === 1) {
-		return reply({ embeds: [{ title, description: lines.join("\n") }] });
+		return reply({ embeds: [{ title, description: pages[0] }] });
 	}
 
 	if ("deferReply" in target) await target.deferReply({ flags });
@@ -51,7 +73,7 @@ export const replyPaginatedList = async (
 	]);
 	for (const page of pages) {
 		paginatedMsg.addPageEmbed((embed) =>
-			embed.setTitle(title).setDescription(page.join("\n")),
+			embed.setTitle(title).setDescription(page),
 		);
 	}
 	return paginatedMsg.run(target);
