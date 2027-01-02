@@ -7,9 +7,15 @@ import {
 	autoReactions,
 	autoReplies,
 	autoReplyBlacklist,
+	autoReplyRoleLimits,
 } from "~database/schema";
 import { downloadImage, extractImageLinks } from "~utils/imageLinks";
 import { findKeywordMatches } from "~utils/keywords";
+
+export type RoleLimits = {
+	whitelistRoleIds: string[];
+	blacklistRoleIds: string[];
+};
 
 export const listAutoReplies = (guildId: string) => {
 	return db.query.autoReplies.findMany({
@@ -45,13 +51,17 @@ export const triggerAutoReply = (guildId: string, keyword: string) => {
 		.all();
 };
 
-export const removeAutoReply = (guildId: string, keyword: string) => {
-	return db
+export const removeAutoReply = async (guildId: string, keyword: string) => {
+	const removed = await db
 		.delete(autoReplies)
 		.where(
 			and(eq(autoReplies.guildId, guildId), eq(autoReplies.keyword, keyword)),
 		)
 		.returning();
+
+	await clearUnusedRoleLimits(guildId, keyword);
+
+	return removed;
 };
 
 export const listAutoReactions = (guildId: string) => {
@@ -95,12 +105,12 @@ export const triggerAutoReaction = (
 };
 
 // removes all of the keyword's reactions if there's no emoji
-export const removeAutoReactions = (
+export const removeAutoReactions = async (
 	guildId: string,
 	keyword: string,
 	emoji?: string,
 ) => {
-	return db
+	const removed = await db
 		.delete(autoReactions)
 		.where(
 			and(
@@ -110,6 +120,61 @@ export const removeAutoReactions = (
 			),
 		)
 		.returning();
+
+	await clearUnusedRoleLimits(guildId, keyword);
+
+	return removed;
+};
+
+export const isKeywordInUse = async (guildId: string, keyword: string) => {
+	const reply = await db.query.autoReplies.findFirst({
+		where: { guildId, keyword },
+	});
+	if (reply) return true;
+
+	const reaction = await db.query.autoReactions.findFirst({
+		where: { guildId, keyword },
+	});
+	return Boolean(reaction);
+};
+
+export const getRoleLimitsByKeyword = async (guildId: string) => {
+	const rows = await db.query.autoReplyRoleLimits.findMany({
+		where: { guildId },
+	});
+
+	return new Map<string, RoleLimits>(rows.map((row) => [row.keyword, row]));
+};
+
+export const setRoleLimits = (
+	guildId: string,
+	keyword: string,
+	roleLimits: RoleLimits,
+) => {
+	return db
+		.insert(autoReplyRoleLimits)
+		.values({ guildId, keyword, ...roleLimits })
+		.onConflictDoUpdate({
+			target: [autoReplyRoleLimits.guildId, autoReplyRoleLimits.keyword],
+			set: roleLimits,
+		});
+};
+
+export const clearRoleLimits = (guildId: string, keyword: string) => {
+	return db
+		.delete(autoReplyRoleLimits)
+		.where(
+			and(
+				eq(autoReplyRoleLimits.guildId, guildId),
+				eq(autoReplyRoleLimits.keyword, keyword),
+			),
+		);
+};
+
+const clearUnusedRoleLimits = async (guildId: string, keyword: string) => {
+	if (await isKeywordInUse(guildId, keyword)) return;
+
+	await clearRoleLimits(guildId, keyword);
 };
 
 export const listAutoReplyBlacklist = (guildId: string) => {
@@ -152,6 +217,21 @@ const isAutoReplyBlacklisted = async ({ channel }: Message<true>) => {
 	);
 };
 
+const isAllowedForAuthor = (
+	{ member }: Message<true>,
+	roleLimits: RoleLimits | undefined,
+) => {
+	if (!roleLimits) return true;
+
+	const { whitelistRoleIds, blacklistRoleIds } = roleLimits;
+	const hasRole = (roleId: string) => member?.roles.cache.has(roleId);
+
+	if (blacklistRoleIds.some(hasRole)) return false;
+	if (!whitelistRoleIds.length) return true;
+
+	return whitelistRoleIds.some(hasRole);
+};
+
 const filterValid = (auto: {
 	latest: Date | null;
 	cooldown: number;
@@ -179,10 +259,15 @@ const replyWithImages = async (message: Message<true>, reply: string) => {
 	}
 };
 
-const sendAutoReply = async (message: Message<true>) => {
-	const autoReplies = (await listAutoReplies(message.guildId)).filter(
-		filterValid,
-	);
+const sendAutoReply = async (
+	message: Message<true>,
+	roleLimits: Map<string, RoleLimits>,
+) => {
+	const autoReplies = (await listAutoReplies(message.guildId))
+		.filter(({ keyword }) =>
+			isAllowedForAuthor(message, roleLimits.get(keyword)),
+		)
+		.filter(filterValid);
 	const matches = findKeywordMatches(message.content, autoReplies);
 
 	const [longestMatch] = matches.toSorted(
@@ -194,10 +279,15 @@ const sendAutoReply = async (message: Message<true>) => {
 	await replyWithImages(message, longestMatch.reply);
 };
 
-const sendAutoReactions = async (message: Message<true>) => {
-	const autoReactions = (await listAutoReactions(message.guildId)).filter(
-		filterValid,
-	);
+const sendAutoReactions = async (
+	message: Message<true>,
+	roleLimits: Map<string, RoleLimits>,
+) => {
+	const autoReactions = (await listAutoReactions(message.guildId))
+		.filter(({ keyword }) =>
+			isAllowedForAuthor(message, roleLimits.get(keyword)),
+		)
+		.filter(filterValid);
 	const matches = findKeywordMatches(message.content, autoReactions);
 
 	for (const match of matches) {
@@ -212,5 +302,10 @@ export const handleAutoReply = async (message: Message) => {
 	if (!message.inGuild()) return;
 	if (await isAutoReplyBlacklisted(message)) return;
 
-	await Promise.all([sendAutoReply(message), sendAutoReactions(message)]);
+	const roleLimits = await getRoleLimitsByKeyword(message.guildId);
+
+	await Promise.all([
+		sendAutoReply(message, roleLimits),
+		sendAutoReactions(message, roleLimits),
+	]);
 };

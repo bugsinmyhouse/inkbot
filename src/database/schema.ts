@@ -79,6 +79,18 @@ export const autoReplies = sqliteTable(
 	(t) => [primaryKey({ columns: [t.guildId, t.keyword] })],
 );
 
+// shared by a keyword's reply and reactions
+export const autoReplyRoleLimits = sqliteTable(
+	"auto_reply_role_limits",
+	{
+		guildId: text().notNull(),
+		keyword: text().notNull(),
+		whitelistRoleIds: text({ mode: "json" }).$type<string[]>().notNull(),
+		blacklistRoleIds: text({ mode: "json" }).$type<string[]>().notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.guildId, t.keyword] })],
+);
+
 export const autoReplyBlacklist = sqliteTable(
 	"auto_reply_blacklist",
 	{
